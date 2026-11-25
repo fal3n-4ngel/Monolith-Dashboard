@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession, signIn } from "next-auth/react";
-import { ArrowRight, ArrowUpRight, Minus, Plus, Terminal } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Minus, Plus } from "lucide-react";
 import { MonolithLogo } from "@/components/MonolithLogo";
 
 const GITHUB_ISSUE_URL = "https://github.com/fal3n-4ngel/monolith-dashboard/issues/new/choose";
@@ -11,7 +11,7 @@ const GITHUB_ISSUE_URL = "https://github.com/fal3n-4ngel/monolith-dashboard/issu
 const NAV_LINKS = [
   { href: "#overview", label: "Overview" },
   { href: "#dataset", label: "Dataset" },
-  { href: "#apps", label: "Stack" },
+  { href: "#problems", label: "Why Monolith" },
   { href: "#use-cases", label: "Use Cases" },
   { href: "/docs", label: "Docs" },
 ];
@@ -24,43 +24,11 @@ const INTEGRATION_BADGES = [
   { name: "BigQuery", role: "Data Warehouse" },
 ];
 
-type AppStream = {
-  id: string;
-  name: string;
-  tables: { table: string; events: string }[];
-  sampleSql: string;
-};
-
-const APP_STREAMS: AppStream[] = [
-  {
-    id: "continuum-home",
-    name: "continuum-home",
-    tables: [
-      { table: "events.continuum_home_expenses", events: "EXPENSE_CREATED, UPDATED, DELETED" },
-      { table: "events.continuum_home_investments", events: "INVESTMENT_CREATED, UPDATED, DELETED" },
-      { table: "events.continuum_home_subscriptions", events: "SUBSCRIPTION_CREATED, UPDATED, DELETED" },
-      { table: "events.continuum_home_account", events: "SALARY_LOGGED, USER_CREATED" },
-      { table: "events.continuum_home_watchlist", events: "WATCHLIST_ADDED, UPDATED, REMOVED" },
-    ],
-    sampleSql: `SELECT event_type, COUNT(*) AS total\nFROM events.all_events\nWHERE source_app = 'continuum-home'\nGROUP BY event_type;`,
-  },
-  {
-    id: "chayakudikanpooyalo",
-    name: "Chayakudikanpooyalo",
-    tables: [
-      { table: "events.chayakudikanpooyalo_orders", events: "ORDER_CREATED, SETTLED, CANCELLED" },
-      { table: "events.chayakudikanpooyalo_sessions", events: "SESSION_STARTED, CLOSED" },
-    ],
-    sampleSql: `SELECT occurred_at, action, entity_id\nFROM events.all_events\nWHERE source_app = 'chayakudikanpooyalo'\nORDER BY occurred_at DESC LIMIT 25;`,
-  },
-  {
-    id: "monolith-dashboard",
-    name: "monolith-dashboard",
-    tables: [
-      { table: "events.monolith_dashboard_usage", events: "REPORT_RUN, MCP_QUERY, WORKSPACE_SIGNIN" },
-    ],
-    sampleSql: `SELECT user_id, event_type, occurred_at\nFROM events.all_events\nWHERE source_app = 'monolith-dashboard'\nORDER BY occurred_at DESC;`,
-  },
+const STREAM_SOURCES = [
+  { id: "continuum-home", label: "continuum-home", detail: "5 domain tables · expenses, investments, subscriptions, account, watchlist" },
+  { id: "chayakudikanpooyalo", label: "Chayakudikanpooyalo", detail: "2 domain tables · orders, sessions" },
+  { id: "monolith-dashboard", label: "monolith-dashboard", detail: "1 domain table · report_run, mcp_query" },
+  { id: "future-app", label: "next-app", detail: "1 block in apps.json → auto-provisioned" },
 ];
 
 const PROBLEM_CARDS = [
@@ -146,7 +114,7 @@ function DashboardButton({
   );
 }
 
-function SmoothSpiralCanvas({ className = "" }: { className?: string }) {
+function SmoothSpiralCanvas({ className = "", showControls = true }: { className?: string; showControls?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const boostedRef = useRef(false);
   const [boosted, setBoosted] = useState(false);
@@ -198,8 +166,7 @@ function SmoothSpiralCanvas({ className = "" }: { className?: string }) {
 
       ctx.clearRect(0, 0, w, h);
 
-      // Subtle dot grid
-      ctx.fillStyle = "rgba(130, 127, 118, 0.22)";
+      ctx.fillStyle = "rgba(130, 127, 118, 0.2)";
       const step = 20;
       for (let x = step / 2; x < w; x += step) {
         for (let y = step / 2; y < h; y += step) {
@@ -207,9 +174,7 @@ function SmoothSpiralCanvas({ className = "" }: { className?: string }) {
         }
       }
 
-      // Scale rings proportionally to container
       const scale = Math.min(w, h) / 620;
-
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       ctx.font = `600 ${Math.max(9, Math.round(10.5 * Math.max(scale, 0.85)))}px "Geist Mono", ui-monospace, monospace`;
@@ -235,7 +200,6 @@ function SmoothSpiralCanvas({ className = "" }: { className?: string }) {
         }
       }
 
-      // Center core
       ctx.beginPath();
       ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
       ctx.fillStyle = "#F26522";
@@ -271,26 +235,188 @@ function SmoothSpiralCanvas({ className = "" }: { className?: string }) {
       onMouseLeave={() => setHold(false)}
       onTouchStart={() => setHold(true)}
       onTouchEnd={() => setHold(false)}
-      className={`relative w-full h-full min-h-[420px] lg:min-h-[580px] bg-[#141413] overflow-hidden select-none cursor-pointer ${className}`}
+      className={`relative w-full h-full bg-[#141413] overflow-hidden select-none cursor-pointer ${className}`}
     >
       <canvas ref={canvasRef} className="block w-full h-full" />
 
-      <div className="absolute top-5 right-5 px-2.5 py-1 rounded-[4px] bg-[#1F1F1D]/90 border border-[#333330] font-mono text-[9px] uppercase tracking-[0.16em] text-[#A8A59E] flex items-center gap-2 pointer-events-none">
-        <span className="w-1.5 h-1.5 rounded-full bg-[#F26522] animate-pulse" />
-        <span>EVENTS.ALL_EVENTS</span>
-      </div>
+      {showControls && (
+        <>
+          <div className="absolute top-6 right-6 px-2.5 py-1 rounded-[4px] bg-[#1F1F1D]/90 border border-[#333330] font-mono text-[9px] uppercase tracking-[0.16em] text-[#A8A59E] flex items-center gap-2 pointer-events-none">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#F26522] animate-pulse" />
+            <span>EVENTS.ALL_EVENTS</span>
+          </div>
 
-      <div className="absolute bottom-5 right-5 flex items-center gap-2">
-        <span className="px-2 py-1 rounded-[3px] bg-[#EFECE6] text-[#181817] font-mono text-[9px] font-semibold uppercase tracking-widest shadow-sm pointer-events-none">
-          {boosted ? "STREAMING" : "CLICK & HOLD"}
-        </span>
-        <Link
-          href="/docs"
-          onClick={(e) => e.stopPropagation()}
-          className="px-2.5 py-1 rounded-[3px] bg-[#242422] hover:bg-[#2F2F2C] text-[#EFECE6] border border-[#383834] font-mono text-[9px] font-semibold uppercase tracking-widest transition-colors"
-        >
-          LEARN MORE
-        </Link>
+          <div className="absolute bottom-6 right-6 flex items-center gap-2">
+            <span className="px-2 py-1 rounded-[3px] bg-[#EFECE6] text-[#181817] font-mono text-[9px] font-semibold uppercase tracking-widest shadow-sm pointer-events-none">
+              {boosted ? "STREAMING" : "CLICK & HOLD"}
+            </span>
+            <Link
+              href="/docs"
+              onClick={(e) => e.stopPropagation()}
+              className="px-2.5 py-1 rounded-[3px] bg-[#242422] hover:bg-[#2F2F2C] text-[#EFECE6] border border-[#383834] font-mono text-[9px] font-semibold uppercase tracking-widest transition-colors"
+            >
+              LEARN MORE
+            </Link>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function StreamConvergenceCanvas({ activeId }: { activeId: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const activeRef = useRef(activeId);
+
+  useEffect(() => {
+    activeRef.current = activeId;
+  }, [activeId]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    let rafId = 0;
+    let t = 0;
+
+    const particles = Array.from({ length: 28 }, (_, i) => ({
+      lane: i % STREAM_SOURCES.length,
+      offset: (i / 28) + (i % 4) * 0.13,
+      speed: 0.0032 + (i % 3) * 0.0008,
+    }));
+
+    const resize = () => {
+      const parent = canvas.parentElement;
+      if (!parent) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    resize();
+    window.addEventListener("resize", resize);
+
+    const draw = () => {
+      t += 1;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      ctx.clearRect(0, 0, w, h);
+
+      // Subtle dot grid
+      ctx.fillStyle = "rgba(130, 127, 118, 0.18)";
+      for (let x = 12; x < w; x += 22) {
+        for (let y = 12; y < h; y += 22) {
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+
+      const leftX = Math.max(28, w * 0.08);
+      const rightX = Math.min(w - 130, w * 0.72);
+      const targetY = h / 2;
+      const laneSpacing = Math.min(82, (h - 120) / 3.2);
+      const startY = targetY - (laneSpacing * (STREAM_SOURCES.length - 1)) / 2;
+
+      const lanePoints = STREAM_SOURCES.map((src, idx) => ({
+        src,
+        y: startY + idx * laneSpacing,
+      }));
+
+      // Draw bezier streams from each app into central BigQuery node
+      lanePoints.forEach(({ src, y }) => {
+        const isActive = src.id === activeRef.current;
+        ctx.beginPath();
+        ctx.moveTo(leftX + 132, y);
+        const cp1x = leftX + 132 + (rightX - (leftX + 132)) * 0.55;
+        const cp2x = leftX + 132 + (rightX - (leftX + 132)) * 0.45;
+        ctx.bezierCurveTo(cp1x, y, cp2x, targetY, rightX, targetY);
+        ctx.strokeStyle = isActive ? "rgba(242, 101, 34, 0.85)" : "rgba(239, 236, 230, 0.18)";
+        ctx.lineWidth = isActive ? 1.8 : 1;
+        ctx.stroke();
+
+        // Source app node
+        ctx.fillStyle = isActive ? "#EFECE6" : "#1E1E1C";
+        ctx.strokeStyle = isActive ? "#F26522" : "#3A3A36";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(leftX, y - 16, 132, 32, 4);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isActive ? "#181817" : "#C8C5BE";
+        ctx.font = `600 10px "Geist Mono", ui-monospace, monospace`;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(src.label.slice(0, 17), leftX + 10, y);
+      });
+
+      // Animate flowing event packets along bezier paths
+      for (const p of particles) {
+        p.offset = (p.offset + p.speed) % 1;
+        const lane = lanePoints[p.lane];
+        const isActive = lane.src.id === activeRef.current;
+        const u = p.offset;
+        const inv = 1 - u;
+
+        const x0 = leftX + 132;
+        const y0 = lane.y;
+        const cp1x = x0 + (rightX - x0) * 0.55;
+        const cp2x = x0 + (rightX - x0) * 0.45;
+
+        const px = inv * inv * inv * x0 + 3 * inv * inv * u * cp1x + 3 * inv * u * u * cp2x + u * u * u * rightX;
+        const py = inv * inv * inv * y0 + 3 * inv * inv * u * y0 + 3 * inv * u * u * targetY + u * u * u * targetY;
+
+        ctx.beginPath();
+        ctx.arc(px, py, isActive ? 3.2 : 2.1, 0, Math.PI * 2);
+        ctx.fillStyle = isActive ? "#F26522" : "rgba(239, 236, 230, 0.55)";
+        ctx.fill();
+      }
+
+      // Target BigQuery all_events hub
+      const pulse = 1 + Math.sin(t * 0.05) * 0.06;
+      ctx.beginPath();
+      ctx.arc(rightX + 46, targetY, 44 * pulse, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(242, 101, 34, 0.25)";
+      ctx.setLineDash([3, 4]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = "#EFECE6";
+      ctx.beginPath();
+      ctx.roundRect(rightX, targetY - 26, 116, 52, 6);
+      ctx.fill();
+
+      ctx.fillStyle = "#181817";
+      ctx.font = `700 10px "Geist Mono", ui-monospace, monospace`;
+      ctx.textAlign = "center";
+      ctx.fillText("BIGQUERY", rightX + 58, targetY - 8);
+      ctx.fillStyle = "#6F6D68";
+      ctx.font = `500 9.5px "Geist Mono", ui-monospace, monospace`;
+      ctx.fillText("all_events", rightX + 58, targetY + 9);
+
+      rafId = window.requestAnimationFrame(draw);
+    };
+
+    rafId = window.requestAnimationFrame(draw);
+
+    return () => {
+      window.removeEventListener("resize", resize);
+      window.cancelAnimationFrame(rafId);
+    };
+  }, []);
+
+  return (
+    <div className="relative w-full h-full min-h-[420px] lg:min-h-[540px] bg-[#141413] rounded-[6px] border border-[#2C2C2A] overflow-hidden">
+      <canvas ref={canvasRef} className="block w-full h-full" />
+      <div className="absolute top-4 left-4 px-2.5 py-1 rounded-[4px] bg-[#1F1F1D]/90 border border-[#333330] font-mono text-[9px] uppercase tracking-[0.14em] text-[#A8A59E] flex items-center gap-2 pointer-events-none">
+        <span className="w-1.5 h-1.5 rounded-full bg-[#F26522] animate-pulse" />
+        <span>Live Stream Convergence</span>
       </div>
     </div>
   );
@@ -304,12 +430,12 @@ function SpiralFooterCta() {
 
   return (
     <section className="relative bg-[#141413] overflow-hidden">
-      <div className="relative h-[360px] sm:h-[400px] flex items-center justify-center">
-        <SmoothSpiralCanvas className="!min-h-0" />
+      <div className="relative h-[380px] sm:h-[420px] flex items-center justify-center">
+        <SmoothSpiralCanvas showControls={false} />
 
         {/* Centered Alabaster Circle */}
-        <div className="absolute z-10 w-[230px] h-[230px] sm:w-[270px] sm:h-[270px] rounded-full bg-[#EFECE6] text-[#181817] flex flex-col items-center justify-center text-center p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
-          <h2 className="text-2xl sm:text-[26px] font-medium tracking-[-0.025em] leading-[1.15] mb-4">
+        <div className="absolute z-10 w-[240px] h-[240px] sm:w-[280px] sm:h-[280px] rounded-full bg-[#EFECE6] text-[#181817] flex flex-col items-center justify-center text-center p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+          <h2 className="text-2xl sm:text-[26px] font-medium tracking-[-0.025em] leading-[1.15] mb-5">
             Every app.
             <br />
             One dataset.
@@ -344,8 +470,7 @@ function SpiralFooterCta() {
 
 export function LandingPage() {
   const [openCase, setOpenCase] = useState(0);
-  const [activeAppId, setActiveAppId] = useState(APP_STREAMS[0].id);
-  const activeStream = APP_STREAMS.find((a) => a.id === activeAppId) ?? APP_STREAMS[0];
+  const [activeStreamId, setActiveStreamId] = useState(STREAM_SOURCES[0].id);
 
   return (
     <div className="min-h-screen bg-[#EFECE6] font-sans text-[#181817] selection:bg-[#181817] selection:text-[#EFECE6] antialiased">
@@ -392,20 +517,21 @@ export function LandingPage() {
         </div>
       </header>
 
-      {/* ─── SPLIT-SCREEN HERO ─── */}
+      {/* ─── PAGE 1: SPLIT-SCREEN HERO ─── */}
       <section
         id="overview"
-        className="grid grid-cols-1 lg:grid-cols-2 border-b border-[#DCD8CE]"
+        className="grid grid-cols-1 lg:grid-cols-2 min-h-[calc(100vh-56px)] border-b border-[#DCD8CE]"
       >
-        {/* Left Alabaster Editorial Column */}
-        <div className="flex flex-col justify-between gap-8 px-6 sm:px-12 lg:px-14 py-10 lg:py-12">
-          <div className="space-y-5 max-w-[520px]">
+        <div className="flex flex-col justify-between px-6 sm:px-12 lg:px-16 py-10 lg:py-12">
+          <div />
+
+          <div className="max-w-[480px] space-y-6 my-auto py-8">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[#E3E0D8] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#181817]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#F26522]" />
               <span>Monolith · Audit Telemetry</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[52px] font-semibold tracking-[-0.03em] leading-[1.04] text-[#181817]">
+            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-[-0.03em] leading-[1.04] text-[#181817]">
               One audit trail for every app you ship.
             </h1>
 
@@ -428,51 +554,32 @@ export function LandingPage() {
             </div>
           </div>
 
-          {/* Pipeline Diagram Card */}
-          <div className="rounded-[6px] border border-dashed border-[#CFCBC0] bg-[#F7F5F0] p-4 sm:p-5 font-mono space-y-3 max-w-[520px]">
-            <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#6F6D68]">
-              <span>Pipeline Topology</span>
-              <span className="inline-flex items-center gap-1.5 text-[#181817] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600 animate-pulse" />
-                Live
-              </span>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-2 text-[11px]">
-              <div className="rounded-[4px] border border-[#DCD8CE] bg-[#EFECE6] p-2.5 space-y-1">
-                <div className="text-[9px] uppercase tracking-wider text-[#6F6D68]">Source Apps</div>
-                <div className="font-semibold text-[#181817]">continuum-home</div>
-                <div className="text-[#6F6D68]">Chayakudikanpooyalo</div>
-              </div>
-
-              <div className="flex sm:flex-col items-center justify-center gap-1 px-1 text-[#6F6D68]">
-                <ArrowRight className="w-3.5 h-3.5 rotate-90 sm:rotate-0 text-[#F26522]" />
-                <span className="text-[9px] uppercase tracking-widest">Postback</span>
-              </div>
-
-              <div className="rounded-[4px] border border-[#181817] bg-[#181817] text-[#EFECE6] p-2.5 space-y-1">
-                <div className="text-[9px] uppercase tracking-wider text-[#A8A59E]">Unified Dataset</div>
-                <div className="font-semibold">events.all_events</div>
-                <div className="text-[#A8A59E]">BigQuery · /api/mcp</div>
-              </div>
-            </div>
-          </div>
+          <a
+            href="#dataset"
+            className="inline-flex items-center gap-2 text-[10px] font-mono font-medium uppercase tracking-[0.14em] text-[#6F6D68] hover:text-[#181817] transition-colors w-fit"
+          >
+            <span className="w-4 h-4 rounded-full border border-[#CFCBC0] flex items-center justify-center">
+              <ArrowDown className="w-2.5 h-2.5" />
+            </span>
+            <span>Scroll to explore</span>
+          </a>
         </div>
 
-        {/* Right 60fps Canvas Spiral Column */}
-        <SmoothSpiralCanvas />
+        <SmoothSpiralCanvas className="min-h-[440px] lg:min-h-[calc(100vh-56px)]" />
       </section>
 
-      {/* ─── UNIFIED DATASET EXPLORER (COMPACT, NO EMPTY VOID) ─── */}
-      <section id="dataset" className="max-w-[1320px] mx-auto px-6 sm:px-10 py-14 sm:py-16 border-b border-[#DCD8CE]">
-        <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-10 lg:gap-14 items-start">
-          {/* Left Summary */}
-          <div className="space-y-6">
-            <div className="space-y-2.5">
+      {/* ─── PAGE 2: UNIFIED DATASET WITH LIVE STREAM ANIMATION ─── */}
+      <section
+        id="dataset"
+        className="min-h-[calc(100vh-56px)] flex items-center border-b border-[#DCD8CE]"
+      >
+        <div className="max-w-[1320px] w-full mx-auto px-6 sm:px-10 py-14 grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-10 lg:gap-14 items-center">
+          <div className="space-y-7">
+            <div className="space-y-3">
               <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68]">
                 Unified Dataset
               </div>
-              <h2 className="text-2xl sm:text-4xl font-semibold tracking-[-0.025em] leading-[1.1] text-[#181817]">
+              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-[1.1] text-[#181817]">
                 Every app&apos;s data, one place to ask.
               </h2>
               <p className="text-xs sm:text-sm text-[#6F6D68] leading-relaxed">
@@ -481,154 +588,126 @@ export function LandingPage() {
               </p>
             </div>
 
-            <div className="flex items-baseline gap-4 pt-2 border-t border-dashed border-[#CFCBC0]">
-              <span className="text-5xl sm:text-6xl font-medium tracking-[-0.04em] tabular-nums text-[#181817]">
-                08
-              </span>
-              <div className="space-y-0.5">
-                <div className="text-xs font-semibold text-[#181817]">Domain tables unioned</div>
-                <div className="text-[10px] font-mono uppercase tracking-[0.12em] text-[#6F6D68]">
-                  3 Apps · 1 BigQuery View
-                </div>
-              </div>
-            </div>
-
-            {/* Interactive App Switcher */}
             <div className="space-y-2">
-              <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#6F6D68]">
-                Inspect App Streams
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {APP_STREAMS.map((app) => {
-                  const active = app.id === activeAppId;
-                  return (
-                    <button
-                      key={app.id}
-                      type="button"
-                      onClick={() => setActiveAppId(app.id)}
-                      className={`px-3 py-1.5 rounded-[4px] font-mono text-[11px] font-semibold transition-colors cursor-pointer ${
-                        active
-                          ? "bg-[#181817] text-[#EFECE6]"
-                          : "bg-[#E3E0D8] text-[#181817] hover:bg-[#D8D4CA]"
-                      }`}
-                    >
-                      {app.name}
-                    </button>
-                  );
-                })}
-              </div>
+              {STREAM_SOURCES.map((src) => {
+                const active = src.id === activeStreamId;
+                return (
+                  <button
+                    key={src.id}
+                    type="button"
+                    onMouseEnter={() => setActiveStreamId(src.id)}
+                    onClick={() => setActiveStreamId(src.id)}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-[4px] border transition-colors cursor-pointer ${
+                      active
+                        ? "bg-[#181817] text-[#EFECE6] border-[#181817]"
+                        : "bg-[#F7F5F0] text-[#181817] border-[#DCD8CE] hover:border-[#181817]/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between font-mono text-xs font-semibold">
+                      <span>{src.label}</span>
+                      <span className={`w-1.5 h-1.5 rounded-full ${active ? "bg-[#F26522]" : "bg-[#CFCBC0]"}`} />
+                    </div>
+                    <div className={`text-[11px] mt-0.5 ${active ? "text-[#A8A59E]" : "text-[#6F6D68]"}`}>
+                      {src.detail}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          {/* Right Dashed Ledger + SQL Preview Card */}
-          <div className="rounded-[6px] border border-dashed border-[#CFCBC0] bg-[#F7F5F0] p-5 sm:p-6 font-mono space-y-5">
-            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6F6D68] pb-3 border-b border-dashed border-[#CFCBC0]">
-              <span>{activeStream.name}</span>
-              <span>→ EVENTS.ALL_EVENTS</span>
+          <StreamConvergenceCanvas activeId={activeStreamId} />
+        </div>
+      </section>
+
+      {/* ─── PAGE 3: CONNECTED STACK & WHY MONOLITH ─── */}
+      <section
+        id="problems"
+        className="min-h-[calc(100vh-56px)] flex items-center border-b border-[#DCD8CE]"
+      >
+        <div className="max-w-[1320px] w-full mx-auto px-6 sm:px-10 py-14 space-y-14">
+          {/* Connected Stack */}
+          <div>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+              <div>
+                <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68] mb-2">
+                  Connected Stack
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#181817]">
+                  Works natively across Next.js, Spring Boot, BigQuery, and MCP.
+                </h2>
+              </div>
+              <a
+                href={GITHUB_ISSUE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#181817] hover:text-[#F26522] transition-colors shrink-0"
+              >
+                <span>Open Integration Ticket</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
+              </a>
             </div>
 
-            <div className="space-y-2">
-              {activeStream.tables.map((t) => (
-                <div
-                  key={t.table}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 px-3 py-2 rounded-[4px] bg-[#EFECE6] border border-[#DCD8CE] text-[11px]"
-                >
-                  <span className="font-semibold text-[#181817]">{t.table}</span>
-                  <span className="text-[10px] text-[#6F6D68] truncate">{t.events}</span>
+            <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#DCD8CE] rounded-[6px] overflow-hidden bg-[#F7F5F0] divide-y sm:divide-y-0 sm:divide-x divide-[#DCD8CE]">
+              {INTEGRATION_BADGES.map((badge) => (
+                <div key={badge.name} className="p-4 sm:p-5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-[#6F6D68]">
+                      {badge.role}
+                    </span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#F26522]/80" />
+                  </div>
+                  <div className="font-mono text-xs sm:text-sm font-semibold text-[#181817] truncate">
+                    {badge.name}
+                  </div>
                 </div>
               ))}
             </div>
-
-            <div className="rounded-[4px] bg-[#181817] text-[#EFECE6] p-4 space-y-2">
-              <div className="flex items-center gap-1.5 text-[9px] uppercase tracking-[0.16em] text-[#A8A59E]">
-                <Terminal className="w-3 h-3 text-[#F26522]" />
-                <span>Sample BigQuery / MCP Query</span>
-              </div>
-              <pre className="text-[11px] leading-relaxed overflow-x-auto text-[#EFECE6]">
-                <code>{activeStream.sampleSql}</code>
-              </pre>
-            </div>
           </div>
-        </div>
-      </section>
 
-      {/* ─── INTEGRATION STRIP ─── */}
-      <section id="apps" className="max-w-[1320px] mx-auto px-6 sm:px-10 py-14 border-b border-[#DCD8CE]">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          {/* Before Monolith */}
           <div>
-            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68] mb-2">
-              Connected Stack
-            </div>
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#181817]">
-              Works natively across Next.js, Spring Boot, BigQuery, and MCP.
-            </h2>
-          </div>
-          <a
-            href={GITHUB_ISSUE_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#181817] hover:text-[#F26522] transition-colors shrink-0"
-          >
-            <span>Open Integration Ticket</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </a>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#DCD8CE] rounded-[6px] overflow-hidden bg-[#F7F5F0] divide-y sm:divide-y-0 sm:divide-x divide-[#DCD8CE]">
-          {INTEGRATION_BADGES.map((badge) => (
-            <div key={badge.name} className="p-4 sm:p-5 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6F6D68]">
-                  {badge.role}
-                </span>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#F26522]/80" />
-              </div>
-              <div className="font-mono text-xs sm:text-sm font-semibold text-[#181817] truncate">
-                {badge.name}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ─── WHY MONOLITH (4-CARD GRID) ─── */}
-      <section className="max-w-[1320px] mx-auto px-6 sm:px-10 py-14 border-b border-[#DCD8CE]">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-16 mb-8">
-          <div className="space-y-2">
-            <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68]">
-              Before Monolith
-            </span>
-            <h2 className="text-2xl sm:text-4xl font-semibold tracking-[-0.025em] leading-[1.1] text-[#181817]">
-              Every app was its own island.
-            </h2>
-          </div>
-          <p className="text-xs sm:text-sm text-[#6F6D68] leading-relaxed lg:pt-6">
-            continuum-home and Chayakudikanpooyalo each ran fine on their own, but nothing tied them together —
-            no shared audit trail, no shared storage, no way to ask one question across both.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-dashed border-[#CFCBC0] rounded-[6px] bg-[#F7F5F0] divide-y sm:divide-y-0 sm:divide-x divide-dashed divide-[#CFCBC0]">
-          {PROBLEM_CARDS.map((card) => (
-            <div key={card.tag} className="p-5 flex flex-col justify-between gap-5">
-              <div className="flex items-center justify-between text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[#6F6D68]">
-                <span>{card.label}</span>
-                <span>[{card.tag}]</span>
-              </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-16 mb-8">
               <div className="space-y-2">
-                <h3 className="text-base font-semibold tracking-[-0.015em] leading-snug text-[#181817]">
-                  {card.title}
-                </h3>
-                <p className="text-xs text-[#6F6D68] leading-relaxed">{card.body}</p>
+                <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68]">
+                  Before Monolith
+                </span>
+                <h2 className="text-2xl sm:text-4xl font-semibold tracking-[-0.025em] leading-[1.1] text-[#181817]">
+                  Every app was its own island.
+                </h2>
               </div>
+              <p className="text-xs sm:text-sm text-[#6F6D68] leading-relaxed lg:pt-6">
+                continuum-home and Chayakudikanpooyalo each ran fine on their own, but nothing tied them
+                together — no shared audit trail, no shared storage, no way to ask one question across both.
+              </p>
             </div>
-          ))}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-dashed border-[#CFCBC0] rounded-[6px] bg-[#F7F5F0] divide-y sm:divide-y-0 sm:divide-x divide-dashed divide-[#CFCBC0]">
+              {PROBLEM_CARDS.map((card) => (
+                <div key={card.tag} className="p-5 flex flex-col justify-between gap-5">
+                  <div className="flex items-center justify-between text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[#6F6D68]">
+                    <span>{card.label}</span>
+                    <span>[{card.tag}]</span>
+                  </div>
+                  <div className="space-y-2">
+                    <h3 className="text-base font-semibold tracking-[-0.015em] leading-snug text-[#181817]">
+                      {card.title}
+                    </h3>
+                    <p className="text-xs text-[#6F6D68] leading-relaxed">{card.body}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
         </div>
       </section>
 
-      {/* ─── USE CASES ACCORDION ─── */}
-      <section id="use-cases" className="max-w-[1320px] mx-auto px-6 sm:px-10 py-14 sm:py-16">
-        <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-10 items-start">
+      {/* ─── PAGE 4: USE CASES ─── */}
+      <section
+        id="use-cases"
+        className="min-h-[80vh] flex items-center"
+      >
+        <div className="max-w-[1320px] w-full mx-auto px-6 sm:px-10 py-14 grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-10 items-start">
           <div className="space-y-4">
             <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68]">
               Use Cases
