@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession, signIn } from "next-auth/react";
-import { ArrowDown, ArrowRight, ArrowUpRight, Minus, Plus } from "lucide-react";
+import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { MonolithLogo } from "@/components/MonolithLogo";
 
 const GITHUB_ISSUE_URL = "https://github.com/fal3n-4ngel/monolith-dashboard/issues/new/choose";
@@ -12,7 +12,6 @@ const NAV_LINKS = [
   { href: "#overview", label: "Overview" },
   { href: "#dataset", label: "Dataset" },
   { href: "#architecture", label: "Architecture" },
-  { href: "#use-cases", label: "Use Cases" },
   { href: "/docs", label: "Docs" },
 ];
 
@@ -36,43 +35,36 @@ const LEDGER_ROWS: LedgerRow[] = [
   { id: "next", group: "FUTURE APPS", groupMeta: "1 CONFIG", label: "APPS.JSON → AUTO-PROVISIONED", target: "ALL", count: 8 },
 ];
 
-const USE_CASES = [
+const CAPABILITIES = [
   {
-    title: "Event audits, per app",
-    body: "Every domain event from continuum-home and Chayakudikanpooyalo is recorded the moment it happens — a full, permanent audit trail per app, no reconstruction required.",
+    num: "001",
+    title: "Fail-Closed Ingest",
+    body: "Events outside apps.json are rejected at the door. Payloads are bounded and sanitized before reaching BigQuery.",
   },
   {
-    title: "One data place",
-    body: "Every app writes into the same permanent BigQuery warehouse instead of its own siloed database, so there's exactly one place to look, not one per app.",
+    num: "002",
+    title: "One Unified Dataset",
+    body: "Every app's domain tables union into events.all_events — one place to query across your entire stack.",
   },
   {
-    title: "Query for reports",
-    body: "Run SQL straight against events.all_events for cross-app reports, or ask an MCP-connected AI agent the same question in plain English inside the IDE.",
+    num: "003",
+    title: "Scoped Audit & Reports",
+    body: "Browse live event history or run parameterized BigQuery reports as CSV, isolated per signed-in identity.",
   },
   {
-    title: "Adding the next app",
-    body: "New apps join the same pipeline through one integration ticket — a registered sourceApp, an allowlisted event type, and a provisioned BigQuery table.",
+    num: "004",
+    title: "Agent-Ready Over MCP",
+    body: "AI agents connect to /api/mcp with per-identity bearer scoping to query telemetry directly inside the IDE.",
   },
 ];
 
-function DashboardButton({
-  variant = "dark",
-  size = "md",
-}: {
-  variant?: "dark" | "light";
-  size?: "sm" | "md";
-}) {
+function DashboardButton({ size = "md" }: { size?: "sm" | "md" }) {
   const { status } = useSession();
   const authed = status === "authenticated";
   const label = authed ? "Open Dashboard" : "Login";
 
   const sizeCls = size === "sm" ? "px-3 py-1.5 text-[10px]" : "px-4 py-2.5 text-[11px]";
-  const colorCls =
-    variant === "dark"
-      ? "bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29]"
-      : "bg-[#E3E0D8] text-[#181817] hover:bg-[#D8D4CA]";
-
-  const cls = `inline-flex items-center gap-2 rounded-[4px] font-mono font-semibold uppercase tracking-wider transition-colors cursor-pointer ${sizeCls} ${colorCls}`;
+  const cls = `inline-flex items-center gap-2 rounded-[4px] bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] font-mono font-semibold uppercase tracking-wider transition-colors cursor-pointer ${sizeCls}`;
   const dot = <span className="w-1.5 h-1.5 rounded-full bg-[#F26522] shrink-0" aria-hidden="true" />;
 
   return authed ? (
@@ -175,10 +167,10 @@ function SmoothSpiralCanvas({
       const scale = Math.min(w, h) / 620;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = `600 ${Math.max(9, Math.round(10.5 * Math.max(scale, 0.82)))}px "Geist Mono", ui-monospace, monospace`;
+      ctx.font = `600 ${Math.max(8.5, Math.round(10.5 * Math.max(scale, 0.78)))}px "Geist Mono", ui-monospace, monospace`;
 
       for (const ring of rings) {
-        const radius = ring.r * Math.max(scale, 0.72);
+        const radius = ring.r * Math.max(scale, 0.62);
         const chars = ring.text.repeat(3);
         const charStep = (Math.PI * 2) / chars.length;
         const ringOffset = angle * ring.speed;
@@ -239,12 +231,12 @@ function SmoothSpiralCanvas({
 
       {showControls && (
         <>
-          <div className="absolute top-6 right-6 px-2.5 py-1 rounded-[4px] bg-[#1F1F1D]/90 border border-[#333330] font-mono text-[9px] uppercase tracking-[0.16em] text-[#A8A59E] flex items-center gap-2 pointer-events-none">
+          <div className="absolute top-4 right-4 sm:top-6 sm:right-6 px-2.5 py-1 rounded-[4px] bg-[#1F1F1D]/90 border border-[#333330] font-mono text-[9px] uppercase tracking-[0.16em] text-[#A8A59E] flex items-center gap-2 pointer-events-none">
             <span className="w-1.5 h-1.5 rounded-full bg-[#F26522] animate-pulse" />
             <span>EVENTS.ALL_EVENTS</span>
           </div>
 
-          <div className="absolute bottom-6 right-6 flex items-center gap-2">
+          <div className="absolute bottom-4 right-4 sm:bottom-6 sm:right-6 flex items-center gap-2">
             <span className="px-2 py-1 rounded-[3px] bg-[#EFECE6] text-[#181817] font-mono text-[9px] font-semibold uppercase tracking-widest shadow-sm pointer-events-none">
               {boosted ? "STREAMING" : "CLICK & HOLD"}
             </span>
@@ -262,16 +254,86 @@ function SmoothSpiralCanvas({
   );
 }
 
+function ReceiptCard({
+  rowRefs,
+  slotRef,
+}: {
+  rowRefs?: React.MutableRefObject<(HTMLDivElement | null)[]>;
+  slotRef?: React.RefObject<HTMLDivElement | null>;
+}) {
+  const groups: { group: string; groupMeta: string; items: { row: LedgerRow; idx: number }[] }[] = [];
+  LEDGER_ROWS.forEach((row, idx) => {
+    const last = groups[groups.length - 1];
+    if (last && last.group === row.group) {
+      last.items.push({ row, idx });
+    } else {
+      groups.push({ group: row.group, groupMeta: row.groupMeta, items: [{ row, idx }] });
+    }
+  });
+
+  return (
+    <div className="flex flex-col items-stretch w-full">
+      <div className="relative border border-dashed border-[#CFCBC0] bg-[#F7F5F0]/90 p-4 sm:p-6 font-mono">
+        <span className="absolute -top-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
+        <span className="absolute -top-[9px] -right-[5px] text-xs text-[#9C9990] select-none">+</span>
+        <span className="absolute -bottom-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
+        <span className="absolute -bottom-[9px] -right-[5px] text-xs text-[#9C9990] select-none">+</span>
+
+        <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6F6D68] pb-3 border-b border-dashed border-[#CFCBC0]">
+          <span>SOURCE TABLES</span>
+          <span>→ EVENTS.ALL_EVENTS</span>
+        </div>
+
+        <div className="divide-y divide-dashed divide-[#DCD8CE]">
+          {groups.map((g) => (
+            <div key={g.group} className="py-2.5 space-y-1">
+              <div className="flex items-center justify-between text-[9.5px] uppercase tracking-[0.14em] text-[#6F6D68]">
+                <span>{g.group}</span>
+                <span>{g.groupMeta}</span>
+              </div>
+              <div className="space-y-0.5">
+                {g.items.map(({ row, idx }) => (
+                  <div
+                    key={row.id}
+                    ref={(el) => {
+                      if (rowRefs) rowRefs.current[idx] = el;
+                    }}
+                    className="flex items-center gap-2 px-2 py-1 rounded-[2px] text-[10px] sm:text-[11px] uppercase tracking-wider transition-[opacity,transform] duration-200 will-change-transform"
+                  >
+                    <span className="truncate">{row.label}</span>
+                    <span className="flex-1 border-b border-dotted border-current/25 min-w-[12px]" />
+                    <span className="shrink-0 tabular-nums">{row.target}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {slotRef && (
+        <div
+          ref={slotRef}
+          className="relative h-[2px] bg-[#181817] mx-[-8px] transition-opacity duration-200"
+        >
+          <span className="absolute right-8 -top-[3px] w-4 h-[5px] bg-[#181817]" />
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * 60fps Zero-React-Rerender Scroll Choreography:
- * Stage 1 (0.00 -> 0.35): Hero left fades, right spiral expands to full width, alabaster portal circle opens in center & zooms to 100%.
- * Stage 2 (0.35 -> 0.85): Inside the alabaster page, the dataset counter & dashed receipt rows reveal smoothly row-by-row.
+ * Responsive Hero -> Portal Zoom -> Unified Dataset:
+ * - Mobile / Tablet (< lg): Clean stacked responsive sections (Hero + Spiral, then Dataset + Receipt)
+ * - Desktop (lg+): GPU-composited sticky portal circle zoom + row-by-row receipt reveal
  */
 function HeroToDatasetSequence() {
   const trackRef = useRef<HTMLDivElement>(null);
   const heroLeftRef = useRef<HTMLDivElement>(null);
   const spiralWrapRef = useRef<HTMLDivElement>(null);
   const portalMaskRef = useRef<HTMLDivElement>(null);
+  const portalContentRef = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLDivElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const rowRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -281,6 +343,7 @@ function HeroToDatasetSequence() {
 
     const update = () => {
       rafId = 0;
+      if (window.innerWidth < 1024) return;
       const track = trackRef.current;
       if (!track) return;
 
@@ -290,38 +353,38 @@ function HeroToDatasetSequence() {
 
       const progress = Math.min(Math.max(-rect.top / total, 0), 1);
 
-      // Portal transition: 0.0 -> 0.38
-      const portalT = Math.min(progress / 0.38, 1);
-      // Smooth easeInOutCubic
-      const easePortal =
-        portalT < 0.5 ? 4 * portalT * portalT * portalT : 1 - Math.pow(-2 * portalT + 2, 3) / 2;
+      // Stage 1 (0.00 -> 0.25): Spiral expands from 50% to 100% full screen; hero left fades out
+      const expandT = Math.min(progress / 0.25, 1);
+      const easeExpand =
+        expandT < 0.5 ? 4 * expandT * expandT * expandT : 1 - Math.pow(-2 * expandT + 2, 3) / 2;
 
       if (heroLeftRef.current) {
-        const leftOpacity = Math.max(0, 1 - portalT * 2.2);
-        heroLeftRef.current.style.opacity = String(leftOpacity);
-        heroLeftRef.current.style.transform = `translate3d(${-portalT * 40}px, 0, 0)`;
+        heroLeftRef.current.style.opacity = String(Math.max(0, 1 - expandT * 1.6));
+        heroLeftRef.current.style.transform = `translate3d(${-easeExpand * 48}px, 0, 0)`;
       }
 
       if (spiralWrapRef.current) {
-        // Expand right half from 50% width to 100% on desktop
-        const isLg = window.innerWidth >= 1024;
-        if (isLg) {
-          const wPct = 50 + easePortal * 50;
-          spiralWrapRef.current.style.width = `${wPct}%`;
-        } else {
-          spiralWrapRef.current.style.width = "100%";
-        }
+        spiralWrapRef.current.style.width = `${50 + easeExpand * 50}%`;
       }
 
+      // Stage 2 (0.25 -> 0.54): Only AFTER spiral fills 100%, pure alabaster circle opens & zooms to full screen
+      const portalT = Math.min(Math.max((progress - 0.25) / 0.29, 0), 1);
+      const easePortal =
+        portalT < 0.5 ? 4 * portalT * portalT * portalT : 1 - Math.pow(-2 * portalT + 2, 3) / 2;
+
       if (portalMaskRef.current) {
-        // Circle radius grows from 0% to 135%
-        const radiusPct = easePortal * 135;
-        portalMaskRef.current.style.clipPath = `circle(${radiusPct}% at 50% 50%)`;
+        portalMaskRef.current.style.clipPath = `circle(${easePortal * 140}% at 50% 50%)`;
         portalMaskRef.current.style.pointerEvents = portalT > 0.7 ? "auto" : "none";
       }
 
-      // Receipt reveal: 0.36 -> 0.88
-      const receiptT = Math.min(Math.max((progress - 0.36) / 0.52, 0), 1);
+      if (portalContentRef.current) {
+        // Pure solid alabaster circle while small; content fades in once circle is > 38% open
+        const contentAlpha = Math.min(Math.max((portalT - 0.38) / 0.32, 0), 1);
+        portalContentRef.current.style.opacity = String(contentAlpha);
+      }
+
+      // Stage 3 (0.54 -> 0.92): Receipt rows reveal smoothly inside the alabaster page
+      const receiptT = Math.min(Math.max((progress - 0.54) / 0.38, 0), 1);
       const visibleRows = Math.min(
         LEDGER_ROWS.length,
         Math.max(1, Math.floor(1 + receiptT * LEDGER_ROWS.length))
@@ -343,13 +406,8 @@ function HeroToDatasetSequence() {
         const isLatest = i === visibleRows - 1 && visibleRows < LEDGER_ROWS.length;
         rowEl.style.opacity = isShown ? "1" : "0";
         rowEl.style.transform = isShown ? "translate3d(0,0,0)" : "translate3d(0,8px,0)";
-        if (isLatest) {
-          rowEl.style.backgroundColor = "#181817";
-          rowEl.style.color = "#EFECE6";
-        } else {
-          rowEl.style.backgroundColor = "transparent";
-          rowEl.style.color = "#181817";
-        }
+        rowEl.style.backgroundColor = isLatest ? "#181817" : "transparent";
+        rowEl.style.color = isLatest ? "#EFECE6" : "#181817";
       }
     };
 
@@ -368,37 +426,22 @@ function HeroToDatasetSequence() {
     };
   }, []);
 
-  // Group LEDGER_ROWS for rendering
-  const groups: { group: string; groupMeta: string; items: { row: LedgerRow; idx: number }[] }[] = [];
-  LEDGER_ROWS.forEach((row, idx) => {
-    const last = groups[groups.length - 1];
-    if (last && last.group === row.group) {
-      last.items.push({ row, idx });
-    } else {
-      groups.push({ group: row.group, groupMeta: row.groupMeta, items: [{ row, idx }] });
-    }
-  });
-
   return (
-    <section id="overview" ref={trackRef} className="relative h-[260vh] bg-[#EFECE6]">
-      <div className="sticky top-14 h-[calc(100vh-56px)] w-full overflow-hidden">
-        {/* Layer 1: Hero Left Editorial */}
-        <div
-          ref={heroLeftRef}
-          className="relative z-10 w-full lg:w-1/2 h-full flex flex-col justify-between px-6 sm:px-12 lg:px-16 py-10 will-change-transform"
-        >
-          <div />
-          <div className="max-w-[480px] space-y-6 my-auto">
+    <>
+      {/* Mobile / Tablet Responsive Layout (< lg) */}
+      <div className="lg:hidden">
+        <section id="overview" className="border-b border-[#DCD8CE]">
+          <div className="px-6 sm:px-10 py-10 space-y-6">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[#E3E0D8] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#181817]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#F26522]" />
               <span>Monolith · Audit Telemetry</span>
             </div>
 
-            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-[-0.03em] leading-[1.04] text-[#181817]">
+            <h1 className="text-[clamp(2rem,7vw,3rem)] font-semibold tracking-[-0.03em] leading-[1.06] text-[#181817]">
               One audit trail for every app you ship.
             </h1>
 
-            <p className="text-[13.5px] sm:text-sm text-[#6F6D68] leading-relaxed">
+            <p className="text-sm text-[#6F6D68] leading-relaxed">
               Monolith collects every domain event from{" "}
               <code className="font-mono text-xs text-[#181817]">continuum-home</code>,{" "}
               <code className="font-mono text-xs text-[#181817]">Chayakudikanpooyalo</code>, and your next
@@ -406,7 +449,7 @@ function HeroToDatasetSequence() {
               reports.
             </p>
 
-            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5">
               <DashboardButton />
               <Link
                 href="/docs"
@@ -417,112 +460,133 @@ function HeroToDatasetSequence() {
             </div>
           </div>
 
-          <a
-            href="#dataset"
-            className="inline-flex items-center gap-2 text-[10px] font-mono font-medium uppercase tracking-[0.14em] text-[#6F6D68] hover:text-[#181817] transition-colors w-fit"
+          <div className="h-[320px] sm:h-[380px]">
+            <SmoothSpiralCanvas />
+          </div>
+        </section>
+
+        <section id="dataset" className="px-6 sm:px-10 py-14 space-y-8 border-b border-[#DCD8CE]">
+          <div className="space-y-3">
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.025em] leading-[1.12] text-[#181817]">
+              Every app&apos;s data, one place to ask.
+            </h2>
+            <p className="text-xs sm:text-sm text-[#6F6D68] leading-relaxed">
+              Each app used to keep its own history in its own silo. Monolith unions every app and domain
+              table into one BigQuery dataset.
+            </p>
+            <div className="pt-2 flex items-baseline gap-4">
+              <span className="text-5xl font-medium tracking-[-0.04em] tabular-nums text-[#181817]">08</span>
+              <span className="px-2 py-0.5 rounded-[3px] bg-[#E3E0D8] text-[10px] font-mono uppercase tracking-[0.12em] text-[#181817] font-semibold">
+                1 DATASET · EVENTS.ALL_EVENTS
+              </span>
+            </div>
+          </div>
+          <ReceiptCard />
+        </section>
+      </div>
+
+      {/* Desktop Portal Choreography (lg+) */}
+      <section id="overview" ref={trackRef} className="hidden lg:block relative h-[240vh] bg-[#EFECE6]">
+        <div className="sticky top-14 h-[calc(100dvh-56px)] w-full overflow-hidden">
+          {/* Layer 1: Hero Left Editorial */}
+          <div
+            ref={heroLeftRef}
+            className="relative z-10 w-1/2 h-full flex flex-col justify-between px-12 xl:px-16 py-8 xl:py-12 will-change-transform"
           >
-            <span className="w-4 h-4 rounded-full border border-[#CFCBC0] flex items-center justify-center">
-              <ArrowDown className="w-2.5 h-2.5" />
-            </span>
-            <span>Scroll to dive in</span>
-          </a>
-        </div>
-
-        {/* Layer 2: Right Spiral Canvas (expands from 50% -> 100% on scroll) */}
-        <div
-          ref={spiralWrapRef}
-          className="hidden lg:block absolute top-0 right-0 h-full w-1/2 z-20 will-change-[width]"
-        >
-          <SmoothSpiralCanvas />
-        </div>
-
-        {/* Layer 3: Expanding Alabaster Portal Circle -> Unified Dataset Page */}
-        <div
-          id="dataset"
-          ref={portalMaskRef}
-          style={{ clipPath: "circle(0% at 50% 50%)" }}
-          className="absolute inset-0 z-30 bg-[#EFECE6] flex items-center will-change-[clip-path]"
-        >
-          <div className="max-w-[1320px] w-full mx-auto px-6 sm:px-10 grid grid-cols-1 lg:grid-cols-[0.95fr_1.05fr] gap-10 lg:gap-16 items-center">
-            {/* Left Dataset Metric */}
-            <div className="space-y-7">
-              <div className="space-y-3 max-w-[420px]">
-                <h2 className="text-2xl sm:text-4xl font-medium tracking-[-0.025em] leading-[1.12] text-[#181817]">
-                  Every app&apos;s data, one place to ask.
-                </h2>
-                <p className="text-xs sm:text-[13.5px] text-[#6F6D68] leading-relaxed">
-                  Each app used to keep its own history in its own silo. Monolith unions every app and
-                  domain table into one BigQuery dataset — so cross-app reports hit one source of truth.
-                </p>
+            <div />
+            <div className="max-w-[500px] space-y-6 my-auto">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[#E3E0D8] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#181817]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#F26522]" />
+                <span>Monolith · Audit Telemetry</span>
               </div>
 
-              <div className="space-y-3 pt-2">
-                <div
-                  ref={counterRef}
-                  className="text-7xl sm:text-[104px] font-medium tracking-[-0.045em] leading-none text-[#181817] tabular-nums"
+              <h1 className="text-[clamp(2.5rem,3.8vw,3.5rem)] font-semibold tracking-[-0.03em] leading-[1.04] text-[#181817]">
+                One audit trail for every app you ship.
+              </h1>
+
+              <p className="text-[clamp(0.85rem,1vw,0.95rem)] text-[#6F6D68] leading-relaxed">
+                Monolith collects every domain event from{" "}
+                <code className="font-mono text-xs text-[#181817]">continuum-home</code>,{" "}
+                <code className="font-mono text-xs text-[#181817]">Chayakudikanpooyalo</code>, and your next
+                app into a single BigQuery warehouse — so you have one place to inspect history and run
+                reports.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <DashboardButton />
+                <Link
+                  href="/docs"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#E3E0D8] hover:bg-[#D8D4CA] text-[#181817] font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors"
                 >
-                  01
-                </div>
-                <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#6F6D68]">
-                  <span>Streams unioned into</span>
-                  <span className="px-1.5 py-0.5 rounded-[3px] bg-[#E3E0D8] text-[#181817] font-semibold">
-                    1 DATASET · EVENTS.ALL_EVENTS
-                  </span>
-                </div>
+                  Read Docs
+                </Link>
               </div>
             </div>
 
-            {/* Right Smooth Receipt Ledger */}
-            <div className="flex flex-col items-stretch">
-              <div className="relative border border-dashed border-[#CFCBC0] bg-[#F7F5F0]/90 p-5 sm:p-7 font-mono">
-                <span className="absolute -top-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
-                <span className="absolute -top-[9px] -right-[5px] text-xs text-[#9C9990] select-none">+</span>
-                <span className="absolute -bottom-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
-                <span className="absolute -bottom-[9px] -right-[5px] text-xs text-[#9C9990] select-none">+</span>
+            <a
+              href="#dataset"
+              className="inline-flex items-center gap-2 text-[10px] font-mono font-medium uppercase tracking-[0.14em] text-[#6F6D68] hover:text-[#181817] transition-colors w-fit"
+            >
+              <span className="w-4 h-4 rounded-full border border-[#CFCBC0] flex items-center justify-center">
+                <ArrowDown className="w-2.5 h-2.5" />
+              </span>
+              <span>Scroll to dive in</span>
+            </a>
+          </div>
 
-                <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6F6D68] pb-4 border-b border-dashed border-[#CFCBC0]">
-                  <span>SOURCE TABLES</span>
-                  <span>→ EVENTS.ALL_EVENTS</span>
+          {/* Layer 2: Right Spiral Canvas (expands from 50% -> 100%) */}
+          <div
+            ref={spiralWrapRef}
+            className="absolute top-0 right-0 h-full w-1/2 z-20 will-change-[width]"
+          >
+            <SmoothSpiralCanvas />
+          </div>
+
+          {/* Layer 3: Expanding Alabaster Portal Circle -> Unified Dataset */}
+          <div
+            id="dataset"
+            ref={portalMaskRef}
+            style={{ clipPath: "circle(0% at 50% 50%)" }}
+            className="absolute inset-0 z-30 bg-[#EFECE6] flex items-center will-change-[clip-path]"
+          >
+            <div
+              ref={portalContentRef}
+              style={{ opacity: 0 }}
+              className="max-w-[1320px] w-full mx-auto px-10 xl:px-14 grid grid-cols-[0.95fr_1.05fr] gap-12 xl:gap-16 items-center will-change-[opacity]"
+            >
+              <div className="space-y-6">
+                <div className="space-y-3 max-w-[420px]">
+                  <h2 className="text-[clamp(1.75rem,2.6vw,2.4rem)] font-medium tracking-[-0.025em] leading-[1.12] text-[#181817]">
+                    Every app&apos;s data, one place to ask.
+                  </h2>
+                  <p className="text-[clamp(0.8rem,0.95vw,0.9rem)] text-[#6F6D68] leading-relaxed">
+                    Each app used to keep its own history in its own silo. Monolith unions every app and
+                    domain table into one BigQuery dataset — so cross-app reports hit one source of truth.
+                  </p>
                 </div>
 
-                <div className="divide-y divide-dashed divide-[#DCD8CE]">
-                  {groups.map((g) => (
-                    <div key={g.group} className="py-3 space-y-1">
-                      <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#6F6D68]">
-                        <span>{g.group}</span>
-                        <span>{g.groupMeta}</span>
-                      </div>
-                      <div className="space-y-1">
-                        {g.items.map(({ row, idx }) => (
-                          <div
-                            key={row.id}
-                            ref={(el) => {
-                              rowRefs.current[idx] = el;
-                            }}
-                            className="flex items-center gap-2 px-2 py-1 rounded-[2px] text-[11px] uppercase tracking-wider transition-[opacity,transform] duration-200 will-change-transform"
-                          >
-                            <span className="shrink-0">{row.label}</span>
-                            <span className="flex-1 border-b border-dotted border-current/25" />
-                            <span className="shrink-0 tabular-nums">{row.target}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
+                <div className="space-y-3 pt-1">
+                  <div
+                    ref={counterRef}
+                    className="text-[clamp(4.25rem,6.5vw,6.25rem)] font-medium tracking-[-0.045em] leading-none text-[#181817] tabular-nums"
+                  >
+                    01
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#6F6D68]">
+                    <span>Streams unioned into</span>
+                    <span className="px-1.5 py-0.5 rounded-[3px] bg-[#E3E0D8] text-[#181817] font-semibold">
+                      1 DATASET · EVENTS.ALL_EVENTS
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              <div
-                ref={slotRef}
-                className="relative h-[2px] bg-[#181817] mx-[-10px] transition-opacity duration-200"
-              >
-                <span className="absolute right-8 -top-[3px] w-4 h-[5px] bg-[#181817]" />
-              </div>
+              <ReceiptCard rowRefs={rowRefs} slotRef={slotRef} />
             </div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </>
   );
 }
 
@@ -593,7 +657,7 @@ function AsciiSphereCanvas() {
 
       const cx = w / 2;
       const cy = h / 2;
-      const r = Math.min(w, h) * 0.38;
+      const r = Math.min(w, h) * 0.4;
 
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
@@ -622,7 +686,7 @@ function AsciiSphereCanvas() {
   }, []);
 
   return (
-    <div ref={wrapRef} className="relative w-full h-[360px] sm:h-[420px]">
+    <div ref={wrapRef} className="relative w-full h-[300px] sm:h-[380px] lg:h-[420px]">
       <canvas ref={canvasRef} className="block w-full h-full" />
     </div>
   );
@@ -653,13 +717,11 @@ function PixelTransition({ invert = false }: { invert?: boolean }) {
 }
 
 export function LandingPage() {
-  const [openCase, setOpenCase] = useState(0);
-
   return (
     <div className="min-h-screen bg-[#EFECE6] font-sans text-[#181817] selection:bg-[#181817] selection:text-[#EFECE6] antialiased">
       {/* ─── TOP NAVBAR ─── */}
       <header className="sticky top-0 z-50 bg-[#EFECE6]/92 backdrop-blur-md border-b border-[#DCD8CE]">
-        <div className="max-w-[1440px] mx-auto px-6 sm:px-10 h-14 flex items-center justify-between gap-4">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-8 lg:px-10 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link href="/" className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-[4px] bg-[#181817] flex items-center justify-center">
@@ -703,114 +765,52 @@ export function LandingPage() {
       {/* ─── PAGE 1 -> PORTAL ZOOM -> PAGE 2 DATASET ─── */}
       <HeroToDatasetSequence />
 
-      {/* ─── PIXEL DISSOLVE INTO DARK ARCHITECTURE SECTION (FRAME 6) ─── */}
+      {/* ─── SINGLE MINIMAL DARK ARCHITECTURE SECTION + 3D ASCII SPHERE ─── */}
       <PixelTransition />
 
-      <section id="architecture" className="bg-[#141413] text-[#EFECE6] py-20 sm:py-28">
-        <div className="max-w-[1320px] mx-auto px-6 sm:px-10 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-          <div className="space-y-10">
-            <div className="space-y-3">
-              <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-[1.12]">
+      <section id="architecture" className="bg-[#141413] text-[#EFECE6] py-16 sm:py-24">
+        <div className="max-w-[1320px] mx-auto px-6 sm:px-10 space-y-14">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-center">
+            <div className="space-y-5">
+              <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[#1F1F1D] border border-[#2E2E2B] font-mono text-[10px] uppercase tracking-[0.14em] text-[#A8A59E]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#F26522]" />
+                <span>Architecture</span>
+              </div>
+              <h2 className="text-[clamp(1.75rem,3vw,2.6rem)] font-semibold tracking-[-0.025em] leading-[1.1]">
                 Every event already structured.
                 <br />
                 So you can ask across every app.
               </h2>
               <p className="text-xs sm:text-sm text-[#A8A59E] leading-relaxed max-w-[460px]">
                 Apps fire-and-forget domain events to <code className="font-mono text-[#EFECE6]">monolith-api</code>.
-                Monolith owns the allowlist, schema provisioning, BigQuery views, and scoped reads.
+                Monolith owns the allowlist, BigQuery provisioning, CSV reports, and MCP tools.
               </p>
             </div>
 
-            <div className="space-y-6 border-t border-[#2A2A27] pt-6 max-w-[460px]">
-              <div className="space-y-1.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#A8A59E]">
-                  <span className="text-[#F26522] mr-1.5">001 /</span> Fail-Closed Ingest
-                </div>
-                <p className="text-xs text-[#8A8780] leading-relaxed">
-                  Events outside <code className="font-mono text-[#EFECE6]">apps.json</code> are rejected at
-                  the door. Payloads are bounded and sanitized before reaching BigQuery.
-                </p>
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#A8A59E]">
-                  <span className="text-[#F26522] mr-1.5">002 /</span> Agent-Ready Over MCP
-                </div>
-                <p className="text-xs text-[#8A8780] leading-relaxed">
-                  AI agents connect to <code className="font-mono text-[#EFECE6]">/api/mcp</code> with
-                  per-identity bearer scoping to query telemetry directly from the IDE.
-                </p>
-              </div>
-            </div>
+            <AsciiSphereCanvas />
           </div>
 
-          <AsciiSphereCanvas />
-        </div>
-      </section>
-
-      <PixelTransition invert />
-
-      {/* ─── USE CASES ACCORDION ─── */}
-      <section id="use-cases" className="max-w-[1320px] mx-auto px-6 sm:px-10 py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-12 items-start">
-          <div className="space-y-4">
-            <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68]">
-              Use Cases
-            </span>
-            <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-[1.1] text-[#181817]">
-              What Monolith is actually for.
-            </h2>
-            <p className="text-xs sm:text-sm text-[#6F6D68] leading-relaxed max-w-[380px]">
-              One audit trail per app, one warehouse for all of them, one place to run the query.
-            </p>
-            <div className="pt-2">
-              <Link
-                href="/docs"
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors"
-              >
-                <span>Explore Full Specs</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </Link>
-            </div>
-          </div>
-
-          <div className="border-t border-dashed border-[#CFCBC0]">
-            {USE_CASES.map((useCase, i) => {
-              const isOpen = openCase === i;
-              return (
-                <div key={useCase.title} className="border-b border-dashed border-[#CFCBC0]">
-                  <button
-                    onClick={() => setOpenCase(isOpen ? -1 : i)}
-                    className="w-full flex items-center justify-between py-4 text-left cursor-pointer group"
-                  >
-                    <span className="text-lg sm:text-xl font-medium tracking-[-0.02em] text-[#181817] group-hover:text-[#6F6D68] transition-colors">
-                      {useCase.title}
-                    </span>
-                    {isOpen ? (
-                      <Minus className="w-4 h-4 text-[#F26522] shrink-0" />
-                    ) : (
-                      <Plus className="w-4 h-4 text-[#6F6D68] shrink-0" />
-                    )}
-                  </button>
-                  {isOpen && (
-                    <p className="pb-4 text-xs sm:text-[13px] text-[#6F6D68] leading-relaxed max-w-[520px]">
-                      {useCase.body}
-                    </p>
-                  )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-[#2A2A27] pt-8 gap-8">
+            {CAPABILITIES.map((cap) => (
+              <div key={cap.num} className="space-y-2">
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#A8A59E]">
+                  <span className="text-[#F26522] mr-1.5">{cap.num} /</span>
+                  {cap.title}
                 </div>
-              );
-            })}
+                <p className="text-xs text-[#8A8780] leading-relaxed">{cap.body}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
       {/* ─── DARK SPIRAL CTA + SKYLINE DISSOLVE ─── */}
-      <section className="relative bg-[#141413] overflow-hidden">
-        <div className="relative h-[380px] sm:h-[420px] flex items-center justify-center">
+      <section className="relative bg-[#141413] overflow-hidden border-t border-[#242422]">
+        <div className="relative h-[340px] sm:h-[400px] flex items-center justify-center">
           <SmoothSpiralCanvas showControls={false} />
 
-          <div className="absolute z-10 w-[240px] h-[240px] sm:w-[280px] sm:h-[280px] rounded-full bg-[#EFECE6] text-[#181817] flex flex-col items-center justify-center text-center p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
-            <h2 className="text-2xl sm:text-[26px] font-medium tracking-[-0.025em] leading-[1.15] mb-5">
+          <div className="absolute z-10 w-[220px] h-[220px] sm:w-[270px] sm:h-[270px] rounded-full bg-[#EFECE6] text-[#181817] flex flex-col items-center justify-center text-center p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+            <h2 className="text-xl sm:text-[26px] font-medium tracking-[-0.025em] leading-[1.15] mb-5">
               Every app.
               <br />
               One dataset.
