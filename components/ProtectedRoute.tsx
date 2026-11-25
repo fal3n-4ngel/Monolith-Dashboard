@@ -40,7 +40,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
             </p>
           </div>
           <button
-            onClick={() => signIn("google", { callbackUrl: pathname || "/audit" })}
+            onClick={() => signIn("google", { callbackUrl: pathname || "/audit" }, { prompt: "select_account" })}
             className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] text-xs font-mono font-semibold uppercase tracking-wider transition-colors cursor-pointer"
           >
             <LogIn className="w-3.5 h-3.5" />

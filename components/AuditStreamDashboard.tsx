@@ -14,6 +14,7 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Download,
 } from "lucide-react";
 import { WorkspaceHeader } from "@/components/WorkspaceHeader";
 
@@ -260,20 +261,87 @@ export function AuditStreamDashboard() {
       />
 
       <main className="flex-1 max-w-[1700px] w-full mx-auto p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
-          <div>
-            Domain-event history from <code className="font-mono text-[11px]">monolith-api</code> · scope{" "}
-            <span className="font-mono font-bold text-[var(--text-primary)]">{userScope || "all"}</span>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 px-2 py-0.5 rounded-[3px] bg-[var(--bg-surface)] text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
+              <span>Audit Stream</span>
+            </div>
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+              Domain Event Ledger
+            </h1>
+            <p className="text-xs text-[var(--text-secondary)]">
+              Live telemetry from <code className="font-mono text-[11px] text-[var(--text-primary)]">monolith-api</code> · scope{" "}
+              <span className="font-mono font-semibold text-[var(--text-primary)]">{userScope || "all"}</span>
+            </p>
           </div>
 
-          {/* Mobile Filter Toggle Button */}
-          <button
-            onClick={() => setMobileFilterOpen((v) => !v)}
-            className="lg:hidden flex items-center gap-1.5 px-2.5 py-1 border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-mono font-bold uppercase tracking-wider text-[var(--text-primary)] cursor-pointer"
-          >
-            <SlidersHorizontal className="w-3.5 h-3.5" />
-            <span>Filters {hasActiveFilters && "•"}</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {filteredEntries.length > 0 && (
+              <button
+                type="button"
+                onClick={() =>
+                  triggerDownload(
+                    `monolith-audit-${new Date().toISOString().slice(0, 10)}.csv`,
+                    toCsv(filteredEntries),
+                    "text/csv;charset=utf-8"
+                  )
+                }
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[var(--bg-surface)] hover:bg-[#D8D4CA] text-[10px] sm:text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-primary)] transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </button>
+            )}
+
+            {/* Mobile Filter Toggle Button */}
+            <button
+              onClick={() => setMobileFilterOpen((v) => !v)}
+              className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-primary)] cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Filters {hasActiveFilters && "•"}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Telemetry Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 border border-dashed border-[var(--border-dashed)] rounded-[6px] bg-[var(--bg-card)] divide-y sm:divide-y-0 sm:divide-x divide-dashed divide-[var(--border-dashed)]">
+          <div className="p-4 space-y-1">
+            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+              Events Shown
+            </div>
+            <div className="text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
+              {filteredEntries.length}
+              <span className="text-xs font-mono font-normal text-[var(--text-secondary)] ml-1.5">
+                / {rawEntries.length}
+              </span>
+            </div>
+          </div>
+          <div className="p-4 space-y-1">
+            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+              Active Apps
+            </div>
+            <div className="text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
+              {new Set(filteredEntries.map((e) => e.sourceApp).filter(Boolean)).size}
+            </div>
+          </div>
+          <div className="p-4 space-y-1">
+            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+              Domains
+            </div>
+            <div className="text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
+              {new Set(filteredEntries.map((e) => e.domain).filter(Boolean)).size}
+            </div>
+          </div>
+          <div className="p-4 space-y-1">
+            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+              Latest Event
+            </div>
+            <div className="text-xs sm:text-sm font-mono font-semibold text-[var(--text-primary)] pt-1.5 truncate">
+              {filteredEntries[0]?.occurredAt ? formatTs(filteredEntries[0].occurredAt) : "—"}
+            </div>
+          </div>
         </div>
 
         {/* Filters Panel (Always open on lg, collapsible on mobile) */}
@@ -392,7 +460,7 @@ export function AuditStreamDashboard() {
               {/* Desktop Table View (hidden on mobile) */}
               <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-[var(--border-strong)] text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+                  <thead className="border-b border-dashed border-[var(--border-dashed)] bg-[var(--bg-primary)]/50 text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
                     <tr>
                       <th className="py-3 px-4">Occurred</th>
                       <th className="py-3 px-4">Event Type</th>
@@ -401,39 +469,56 @@ export function AuditStreamDashboard() {
                       <th className="py-3 px-4">Domain</th>
                       <th className="py-3 px-4">User</th>
                       <th className="py-3 px-4">Entity</th>
-                      <th className="py-3 px-4 text-right">Details</th>
+                      <th className="py-3 px-4 text-right">Inspect</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--border-subtle)] font-mono">
-                    {filteredEntries.map((entry, i) => (
-                      <tr
-                        key={entry.eventId ?? `${entry.occurredAt}-${i}`}
-                        onClick={() => setSelected(entry)}
-                        className="hover:bg-[var(--bg-primary)] cursor-pointer transition-colors group"
-                      >
-                        <td className="py-2.5 px-4 text-[var(--text-secondary)] whitespace-nowrap">
-                          {formatTs(entry.occurredAt)}
-                        </td>
-                        <td className="py-2.5 px-4 font-bold group-hover:text-[var(--accent)] transition-colors">
-                          {entry.eventType ?? "—"}
-                        </td>
-                        <td className="py-2.5 px-4 text-[var(--text-secondary)]">{entry.action ?? "—"}</td>
-                        <td className="py-2.5 px-4">
-                          <span className="px-1.5 py-0.5 border border-[var(--border-subtle)] text-[10px]">
-                            {entry.sourceApp ?? "—"}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-4 text-[var(--text-secondary)]">{entry.domain ?? "—"}</td>
-                        <td className="py-2.5 px-4 text-[var(--text-secondary)]">{entry.userId ?? "—"}</td>
-                        <td className="py-2.5 px-4 text-[var(--text-secondary)]">
-                          {entry.entityId ?? "—"}
-                          {entry.itemCount && entry.itemCount > 1 ? ` ×${entry.itemCount}` : ""}
-                        </td>
-                        <td className="py-2.5 px-4 text-right">
-                          <ChevronRight className="w-4 h-4 inline text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all" />
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredEntries.map((entry, i) => {
+                      const actionUpper = (entry.action ?? "").toUpperCase();
+                      const actionDot =
+                        actionUpper.includes("DELETE") || actionUpper.includes("REMOVE")
+                          ? "bg-red-500"
+                          : actionUpper.includes("UPDATE")
+                            ? "bg-amber-500"
+                            : "bg-emerald-600";
+                      return (
+                        <tr
+                          key={entry.eventId ?? `${entry.occurredAt}-${i}`}
+                          onClick={() => setSelected(entry)}
+                          className="hover:bg-[var(--bg-primary)]/80 cursor-pointer transition-colors group"
+                        >
+                          <td className="py-2.5 px-4 text-[var(--text-secondary)] whitespace-nowrap tabular-nums">
+                            {formatTs(entry.occurredAt)}
+                          </td>
+                          <td className="py-2.5 px-4 font-semibold text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+                            {entry.eventType ?? "—"}
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[3px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-[10px] text-[var(--text-primary)]">
+                              <span className={`w-1.5 h-1.5 rounded-full ${actionDot}`} />
+                              {entry.action ?? "—"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4">
+                            <span className="px-2 py-0.5 rounded-[3px] bg-[var(--bg-surface)] text-[10px] font-medium text-[var(--text-primary)]">
+                              {entry.sourceApp ?? "—"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-4 text-[var(--text-secondary)]">{entry.domain ?? "—"}</td>
+                          <td className="py-2.5 px-4 text-[var(--text-secondary)] max-w-[160px] truncate">{entry.userId ?? "—"}</td>
+                          <td className="py-2.5 px-4 text-[var(--text-secondary)] max-w-[180px] truncate">
+                            {entry.entityId ?? "—"}
+                            {entry.itemCount && entry.itemCount > 1 ? ` ×${entry.itemCount}` : ""}
+                          </td>
+                          <td className="py-2.5 px-4 text-right">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-[3px] text-[10px] font-semibold uppercase tracking-wider text-[var(--text-secondary)] group-hover:bg-[#181817] group-hover:text-[#EFECE6] transition-colors">
+                              <span>View</span>
+                              <ChevronRight className="w-3 h-3" />
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -517,7 +602,7 @@ function FilterField({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="px-2.5 py-1.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono focus:outline-none focus:border-[var(--border-strong)] transition-colors w-full"
+        className="px-2.5 py-1.5 rounded-[4px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono focus:outline-none focus:border-[var(--border-strong)] transition-colors w-full"
       />
     </label>
   );
@@ -544,7 +629,7 @@ function FilterSelectField({
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="px-2.5 py-1.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono focus:outline-none focus:border-[var(--border-strong)] transition-colors w-full cursor-pointer"
+        className="px-2.5 py-1.5 rounded-[4px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono focus:outline-none focus:border-[var(--border-strong)] transition-colors w-full cursor-pointer"
       >
         <option value="">{allLabel}</option>
         {options.map((opt) => (

@@ -109,7 +109,7 @@ function DashboardButton({
 }) {
   const { status } = useSession();
   const authed = status === "authenticated";
-  const label = authed ? "Open Dashboard" : "Get Access";
+  const label = authed ? "Open Dashboard" : "Login";
 
   const sizeCls = size === "sm" ? "px-3 py-1.5 text-[10px]" : "px-4 py-2.5 text-[11px]";
   const colorCls =
@@ -126,7 +126,11 @@ function DashboardButton({
       {dot}
     </Link>
   ) : (
-    <button type="button" onClick={() => signIn("google", { callbackUrl: "/audit" })} className={cls}>
+    <button
+      type="button"
+      onClick={() => signIn("google", { callbackUrl: "/audit" }, { prompt: "select_account" })}
+      className={cls}
+    >
       <span>{label}</span>
       {dot}
     </button>
@@ -155,8 +159,9 @@ function ConcentricSpiralCanvas() {
 
       <svg
         viewBox="-340 -340 680 680"
-        className={`w-[124%] max-w-[680px] h-auto transition-transform duration-700 ${
-          boosted ? "scale-[1.06]" : "group-hover:scale-[1.02]"
+        shapeRendering="optimizeSpeed"
+        className={`w-[124%] max-w-[680px] h-auto will-change-transform transition-transform duration-500 ${
+          boosted ? "scale-[1.05]" : "group-hover:scale-[1.02]"
         }`}
       >
         <defs>
@@ -172,8 +177,9 @@ function ConcentricSpiralCanvas() {
         {SPIRAL_RINGS.map((ring, idx) => (
           <g
             key={idx}
+            className="will-change-transform"
             style={{
-              animation: `spin ${boosted ? "8s" : ring.speed} linear infinite ${ring.reverse ? "reverse" : "normal"}`,
+              animation: `spin ${boosted ? "10s" : ring.speed} linear infinite ${ring.reverse ? "reverse" : "normal"}`,
               transformOrigin: "0px 0px",
             }}
           >
@@ -224,35 +230,45 @@ function ReceiptScrollSection() {
   const [visibleCount, setVisibleCount] = useState(2);
 
   useEffect(() => {
-    const onScroll = () => {
+    let rafId = 0;
+
+    const update = () => {
+      rafId = 0;
       const el = containerRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
       const totalScrollable = el.offsetHeight - window.innerHeight;
       if (totalScrollable <= 0) {
-        setVisibleCount(LEDGER_ROWS.length);
+        setVisibleCount((prev) => (prev === LEDGER_ROWS.length ? prev : LEDGER_ROWS.length));
         return;
       }
       const scrolled = Math.min(Math.max(-rect.top, 0), totalScrollable);
       const progress = scrolled / totalScrollable;
-      // Map 0..1 to 2..LEDGER_ROWS.length
       const nextCount = Math.min(
         LEDGER_ROWS.length,
         Math.max(2, Math.round(2 + progress * (LEDGER_ROWS.length - 2)))
       );
-      setVisibleCount(nextCount);
+      setVisibleCount((prev) => (prev === nextCount ? prev : nextCount));
     };
 
-    onScroll();
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(update);
+      }
+    };
+
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   const printedRows = LEDGER_ROWS.slice(0, visibleCount);
   const currentHours = printedRows[printedRows.length - 1]?.cumulative ?? 8;
   const isComplete = visibleCount >= LEDGER_ROWS.length;
 
-  // Group printed rows by day in order
   const grouped: { day: string; dayTotal: string; rows: LedgerRow[] }[] = [];
   for (const row of printedRows) {
     const last = grouped[grouped.length - 1];
@@ -267,7 +283,7 @@ function ReceiptScrollSection() {
     <section
       id="ledger"
       ref={containerRef}
-      className="relative h-[220vh] border-b border-[#DCD8CE] bg-[#EFECE6]"
+      className="relative h-[175vh] border-b border-[#DCD8CE] bg-[#EFECE6]"
     >
       <div className="sticky top-0 min-h-screen flex items-center">
         <div className="max-w-[1320px] w-full mx-auto px-6 sm:px-10 py-16 grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-12 lg:gap-16 items-center">
@@ -284,7 +300,7 @@ function ReceiptScrollSection() {
             </div>
 
             <div className="space-y-3 pt-2">
-              <div className="text-7xl sm:text-[104px] font-medium tracking-[-0.045em] leading-none text-[#181817] tabular-nums transition-all">
+              <div className="text-7xl sm:text-[104px] font-medium tracking-[-0.045em] leading-none text-[#181817] tabular-nums">
                 ~{String(currentHours).padStart(2, "0")}
               </div>
               <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#6F6D68]">
@@ -298,7 +314,7 @@ function ReceiptScrollSection() {
 
           {/* Right Printing Receipt */}
           <div className="flex flex-col items-stretch">
-            <div className="relative border border-dashed border-[#CFCBC0] bg-[#F7F5F0]/85 p-5 sm:p-7 font-mono transition-all duration-200">
+            <div className="relative border border-dashed border-[#CFCBC0] bg-[#F7F5F0]/85 p-5 sm:p-7 font-mono">
               <span className="absolute -top-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
               <span className="absolute -top-[9px] -right-[5px] text-xs text-[#9C9990] select-none">+</span>
               <span className="absolute -bottom-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
@@ -311,7 +327,7 @@ function ReceiptScrollSection() {
 
               <div className="divide-y divide-dashed divide-[#DCD8CE]">
                 {grouped.map((group) => (
-                  <div key={group.day} className="py-3.5 space-y-1.5 animate-fadeIn">
+                  <div key={group.day} className="py-3.5 space-y-1.5">
                     <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#6F6D68]">
                       <span>{group.day}</span>
                       <span>{group.dayTotal}</span>
@@ -516,26 +532,24 @@ export function LandingPage() {
       >
         {/* Left Alabaster Editorial Column */}
         <div className="flex flex-col justify-between px-6 sm:px-12 lg:px-16 py-10 lg:py-12">
-          <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-[#6F6D68] border-b border-dashed border-[#CFCBC0] pb-3">
-            <span>SPEC // TELEMETRY ENGINE</span>
-            <span>OIDC · BIGQUERY · MCP</span>
-          </div>
+          <div />
 
-          <div className="max-w-[500px] space-y-6 my-auto py-10">
+          <div className="max-w-[480px] space-y-6 my-auto py-8">
             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[#E3E0D8] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#181817]">
               <span className="w-1.5 h-1.5 rounded-full bg-[#F26522]" />
-              <span>Central Audit Telemetry for Every App</span>
+              <span>Monolith · Audit Telemetry</span>
             </div>
 
             <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-[-0.03em] leading-[1.04] text-[#181817]">
-              The audit trail apps don&apos;t reinvent.
+              One audit trail for every app you ship.
             </h1>
 
             <p className="text-[13.5px] sm:text-sm text-[#6F6D68] leading-relaxed">
-              Every domain event from <code className="font-mono text-xs text-[#181817]">continuum-home</code>,{" "}
-              <code className="font-mono text-xs text-[#181817]">Chayakudikanpooyalo</code>, and whatever ships
-              next — validated fail-closed, streamed into one permanent BigQuery warehouse, and queryable over
-              MCP.
+              Monolith collects every domain event from{" "}
+              <code className="font-mono text-xs text-[#181817]">continuum-home</code>,{" "}
+              <code className="font-mono text-xs text-[#181817]">Chayakudikanpooyalo</code>, and your next
+              app into a single BigQuery warehouse — so you have one place to inspect history and run
+              reports.
             </p>
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -546,22 +560,6 @@ export function LandingPage() {
               >
                 Read Docs
               </Link>
-            </div>
-
-            {/* Compact Telemetry Spec Strip */}
-            <div className="grid grid-cols-3 gap-3 pt-4 border-t border-dashed border-[#CFCBC0] font-mono">
-              <div>
-                <div className="text-[9px] uppercase tracking-[0.14em] text-[#6F6D68]">Validation</div>
-                <div className="text-xs font-semibold text-[#181817] mt-0.5">Fail-Closed</div>
-              </div>
-              <div>
-                <div className="text-[9px] uppercase tracking-[0.14em] text-[#6F6D68]">Retention</div>
-                <div className="text-xs font-semibold text-[#181817] mt-0.5">Permanent BQ</div>
-              </div>
-              <div>
-                <div className="text-[9px] uppercase tracking-[0.14em] text-[#6F6D68]">Protocol</div>
-                <div className="text-xs font-semibold text-[#181817] mt-0.5">MCP + REST</div>
-              </div>
             </div>
           </div>
 
