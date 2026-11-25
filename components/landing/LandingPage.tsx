@@ -10,7 +10,7 @@ const GITHUB_ISSUE_URL = "https://github.com/fal3n-4ngel/monolith-dashboard/issu
 
 const NAV_LINKS = [
   { href: "#overview", label: "Overview" },
-  { href: "#ledger", label: "Savings" },
+  { href: "#ledger", label: "Dataset" },
   { href: "#apps", label: "Integrations" },
   { href: "#use-cases", label: "Use Cases" },
   { href: "/docs", label: "Docs" },
@@ -26,23 +26,23 @@ const INTEGRATION_BADGES = [
 
 type LedgerRow = {
   id: string;
-  day: string;
-  dayTotal: string;
+  group: string;
+  groupMeta: string;
   label: string;
-  hours: string;
-  cumulative: number;
+  target: string;
+  count: number;
 };
 
 const LEDGER_ROWS: LedgerRow[] = [
-  { id: "schema", day: "DAY 01", dayTotal: "~8 HRS", label: "AUDIT SCHEMA + VALIDATION", hours: "~5", cumulative: 5 },
-  { id: "retry", day: "DAY 01", dayTotal: "~8 HRS", label: "NON-BLOCKING POSTBACK RETRIES", hours: "~3", cumulative: 8 },
-  { id: "oidc", day: "DAY 02", dayTotal: "~8 HRS", label: "OIDC + ZERO-SECRET SERVICE AUTH", hours: "~4", cumulative: 12 },
-  { id: "bq", day: "DAY 02", dayTotal: "~8 HRS", label: "BIGQUERY PARTITIONING + VIEWS", hours: "~3", cumulative: 15 },
-  { id: "guard", day: "DAY 02", dayTotal: "~8 HRS", label: "FAIL-CLOSED PAYLOAD GUARD", hours: "~1", cumulative: 16 },
-  { id: "mcp", day: "DAY 03", dayTotal: "~8 HRS", label: "MULTI-USER MCP SERVER + TOOLS", hours: "~4", cumulative: 20 },
-  { id: "reports", day: "DAY 03", dayTotal: "~8 HRS", label: "CROSS-APP CSV REPORT RUNNER", hours: "~2", cumulative: 22 },
-  { id: "rbac", day: "DAY 03", dayTotal: "~8 HRS", label: "PER-APP SCOPED ACCESS CONTROL", hours: "~2", cumulative: 24 },
-  { id: "ticket", day: "EVERY APP", dayTotal: "0 HRS", label: "ONE INTEGRATION TICKET TO JOIN", hours: "→", cumulative: 24 },
+  { id: "exp", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "EXPENSES · CREATE / UPDATE / DELETE", target: "BQ", count: 1 },
+  { id: "inv", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "INVESTMENTS · PORTFOLIO EVENTS", target: "BQ", count: 2 },
+  { id: "sub", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "SUBSCRIPTIONS · BILLING CHANGES", target: "BQ", count: 3 },
+  { id: "sal", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "SALARY + ACCOUNT · PROFILE LOGS", target: "BQ", count: 4 },
+  { id: "wat", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "WATCHLIST · MEDIA ACTIVITY", target: "BQ", count: 5 },
+  { id: "chaya", group: "CHAYAKUDIKANPOOYALO", groupMeta: "1 TABLE", label: "APP EVENTS · DOMAIN TELEMETRY", target: "BQ", count: 6 },
+  { id: "rep", group: "MONOLITH-DASHBOARD", groupMeta: "2 TABLES", label: "REPORT_RUN · CSV EXPORTS", target: "BQ", count: 7 },
+  { id: "mcp", group: "MONOLITH-DASHBOARD", groupMeta: "2 TABLES", label: "MCP_QUERY · AI AGENT CALLS", target: "BQ", count: 8 },
+  { id: "next", group: "FUTURE APPS", groupMeta: "1 CONFIG", label: "APPS.JSON → AUTO-PROVISIONED", target: "ALL", count: 9 },
 ];
 
 const PROBLEM_CARDS = [
@@ -266,16 +266,16 @@ function ReceiptScrollSection() {
   }, []);
 
   const printedRows = LEDGER_ROWS.slice(0, visibleCount);
-  const currentHours = printedRows[printedRows.length - 1]?.cumulative ?? 8;
+  const currentCount = printedRows[printedRows.length - 1]?.count ?? 2;
   const isComplete = visibleCount >= LEDGER_ROWS.length;
 
-  const grouped: { day: string; dayTotal: string; rows: LedgerRow[] }[] = [];
+  const grouped: { group: string; groupMeta: string; rows: LedgerRow[] }[] = [];
   for (const row of printedRows) {
     const last = grouped[grouped.length - 1];
-    if (last && last.day === row.day) {
+    if (last && last.group === row.group) {
       last.rows.push(row);
     } else {
-      grouped.push({ day: row.day, dayTotal: row.dayTotal, rows: [row] });
+      grouped.push({ group: row.group, groupMeta: row.groupMeta, rows: [row] });
     }
   }
 
@@ -289,24 +289,25 @@ function ReceiptScrollSection() {
         <div className="max-w-[1320px] w-full mx-auto px-6 sm:px-10 py-16 grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-12 lg:gap-16 items-center">
           {/* Left Animated Counter */}
           <div className="space-y-8">
-            <div className="space-y-3 max-w-[400px]">
+            <div className="space-y-3 max-w-[420px]">
               <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.025em] leading-[1.15] text-[#181817]">
-                Building audit plumbing alone costs you days. Every single time.
+                Every app&apos;s data, one place to ask.
               </h2>
               <p className="text-xs sm:text-[13px] text-[#6F6D68] leading-relaxed">
-                This is the part nobody quotes for and everybody rebuilds. Days gone before the real product
-                work starts.
+                Each app used to keep its own history in its own database. Monolith unions every app and
+                domain table into one BigQuery dataset — so cross-app reports and AI queries hit a single
+                source of truth.
               </p>
             </div>
 
             <div className="space-y-3 pt-2">
               <div className="text-7xl sm:text-[104px] font-medium tracking-[-0.045em] leading-none text-[#181817] tabular-nums">
-                ~{String(currentHours).padStart(2, "0")}
+                {String(currentCount).padStart(2, "0")}
               </div>
               <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#6F6D68]">
-                <span>Hours saved per project</span>
+                <span>Streams unioned into</span>
                 <span className="px-1.5 py-0.5 rounded-[3px] bg-[#E3E0D8] text-[#181817] font-semibold">
-                  3 FULL DAYS
+                  1 DATASET · EVENTS.ALL_EVENTS
                 </span>
               </div>
             </div>
@@ -321,19 +322,19 @@ function ReceiptScrollSection() {
               <span className="absolute -bottom-[9px] -right-[5px] text-xs text-[#9C9990] select-none">+</span>
 
               <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6F6D68] pb-4 border-b border-dashed border-[#CFCBC0]">
-                <span>ESTIMATE</span>
-                <span>NEVER QUOTED</span>
+                <span>SOURCE TABLES</span>
+                <span>→ EVENTS.ALL_EVENTS</span>
               </div>
 
               <div className="divide-y divide-dashed divide-[#DCD8CE]">
-                {grouped.map((group) => (
-                  <div key={group.day} className="py-3.5 space-y-1.5">
+                {grouped.map((g) => (
+                  <div key={g.group} className="py-3.5 space-y-1.5">
                     <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#6F6D68]">
-                      <span>{group.day}</span>
-                      <span>{group.dayTotal}</span>
+                      <span>{g.group}</span>
+                      <span>{g.groupMeta}</span>
                     </div>
                     <div className="space-y-1">
-                      {group.rows.map((row) => {
+                      {g.rows.map((row) => {
                         const isLatest = row.id === printedRows[printedRows.length - 1]?.id && !isComplete;
                         return (
                           <div
@@ -348,7 +349,7 @@ function ReceiptScrollSection() {
                                 isLatest ? "border-[#6F6D68]" : "border-[#CFCBC0]"
                               }`}
                             />
-                            <span className="shrink-0 tabular-nums">{row.hours}</span>
+                            <span className="shrink-0 tabular-nums">{row.target}</span>
                           </div>
                         );
                       })}
@@ -438,9 +439,9 @@ function SpiralFooterCta() {
         {/* Centered Alabaster Circle */}
         <div className="absolute z-10 w-[250px] h-[250px] sm:w-[290px] sm:h-[290px] rounded-full bg-[#EFECE6] text-[#181817] flex flex-col items-center justify-center text-center p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
           <h2 className="text-2xl sm:text-[28px] font-medium tracking-[-0.025em] leading-[1.15] mb-5">
-            The next 3 days
+            Every app.
             <br />
-            are yours.
+            One dataset.
           </h2>
           <div className="flex items-center gap-2">
             <Link
