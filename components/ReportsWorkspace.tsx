@@ -202,16 +202,16 @@ export function ReportsWorkspace() {
               const fields = fieldsFor(report);
               const options = clientOptions(report, apps);
               return (
-                <div key={report.id} className="border border-[var(--border-subtle)] bg-[var(--bg-card)]">
-                  <div className="px-3.5 sm:px-4 py-3 border-b border-[var(--border-subtle)] flex items-start gap-2.5 sm:gap-3">
+                <div key={report.id} className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] overflow-hidden">
+                  <div className="px-3.5 sm:px-4 py-3 border-b border-dashed border-[var(--border-dashed)] flex items-start gap-2.5 sm:gap-3">
                     <FileText className="w-4 h-4 text-[var(--accent)] mt-0.5 shrink-0" />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-bold text-xs sm:text-sm">{report.name}</span>
+                        <span className="font-semibold text-xs sm:text-sm tracking-tight">{report.name}</span>
                         {(report.tags ?? []).map((tag) => (
                           <span
                             key={tag}
-                            className="text-[9px] font-mono font-bold uppercase tracking-widest px-1.5 py-0.5 border border-[var(--border-subtle)] text-[var(--text-secondary)]"
+                            className="text-[9px] font-mono font-semibold uppercase tracking-widest px-1.5 py-0.5 rounded-[3px] bg-[var(--bg-surface)] text-[var(--text-primary)]"
                           >
                             {tag} only
                           </span>
@@ -257,14 +257,15 @@ export function ReportsWorkspace() {
                       <button
                         type="submit"
                         disabled={running === report.id}
-                        className="flex items-center justify-center gap-2 px-3 py-2 bg-[var(--text-primary)] text-[var(--bg-primary)] text-xs font-mono font-semibold uppercase tracking-widest hover:opacity-90 transition-opacity disabled:opacity-50 cursor-pointer w-full sm:w-auto"
+                        className="flex items-center justify-center gap-2 px-3.5 py-2 rounded-[4px] bg-[var(--text-primary)] text-[var(--bg-primary)] text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[#2B2B29] transition-colors disabled:opacity-50 cursor-pointer w-full sm:w-auto"
                       >
                         {running === report.id ? (
                           <RefreshCw className="w-3.5 h-3.5 animate-spin" />
                         ) : (
                           <Play className="w-3.5 h-3.5" />
                         )}
-                        Run &amp; download CSV
+                        <span>Run &amp; download CSV</span>
+                        <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
                       </button>
                       {runError[report.id] && (
                         <span className="flex items-center gap-1.5 text-[11px] font-mono text-red-700 break-all">

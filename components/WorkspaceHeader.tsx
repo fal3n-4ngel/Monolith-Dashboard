@@ -26,41 +26,44 @@ export function WorkspaceHeader({ actions }: { actions?: React.ReactNode }) {
   };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border-strong)] bg-[var(--bg-primary)]/95 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)]/95 backdrop-blur-md">
       <div className="max-w-[1700px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-4">
         <div className="flex items-center gap-2 sm:gap-4 shrink-0">
           <Link href="/audit" className="flex items-center gap-2">
-            <MonolithLogo size={20} />
-            <span className="font-display font-black text-base sm:text-lg uppercase tracking-wide">
+            <div className="w-6 h-6 rounded-[4px] bg-[#181817] flex items-center justify-center">
+              <MonolithLogo size={14} />
+            </div>
+            <span className="font-semibold text-sm sm:text-base tracking-tight text-[var(--text-primary)]">
               Monolith
             </span>
           </Link>
-          <nav className="flex items-center border-l border-[var(--border-subtle)] pl-2 sm:pl-4 gap-1">
+          <nav className="flex items-center rounded-[6px] bg-[#181817] p-0.5 gap-0.5">
             {TABS.map((tab) => {
               const active = pathname === tab.href;
               return (
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={`px-2 sm:px-2.5 py-1 text-[10px] sm:text-[11px] font-mono font-bold uppercase tracking-wider transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[4px] text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider transition-colors ${
                     active
-                      ? "bg-[var(--text-primary)] text-[var(--bg-primary)]"
-                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      ? "bg-[#EFECE6] text-[#181817]"
+                      : "text-[#A8A59E] hover:text-[#EFECE6]"
                   }`}
                 >
-                  {tab.label}
+                  <span>{tab.label}</span>
+                  {active && <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />}
                 </Link>
               );
             })}
           </nav>
         </div>
 
-        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           {actions}
           {session?.user && (
             <button
               onClick={handleSignOut}
-              className="flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 text-xs font-mono font-semibold text-[var(--text-secondary)] hover:text-red-700 hover:bg-red-50 border border-[var(--border-subtle)] transition-colors cursor-pointer"
+              className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 rounded-[4px] text-xs font-mono font-semibold text-[var(--text-secondary)] hover:text-red-700 hover:bg-red-50 bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)] transition-colors cursor-pointer"
               title="Log out"
             >
               <LogOut className="w-3.5 h-3.5" />

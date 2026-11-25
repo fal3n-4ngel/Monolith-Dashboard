@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useSession, signIn } from "next-auth/react";
-import { ArrowRight, ArrowUpRight, Minus, Plus } from "lucide-react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Minus, Plus } from "lucide-react";
 import { MonolithLogo } from "@/components/MonolithLogo";
 
 const GITHUB_ISSUE_URL = "https://github.com/fal3n-4ngel/monolith-dashboard/issues/new/choose";
@@ -11,24 +11,61 @@ const GITHUB_ISSUE_URL = "https://github.com/fal3n-4ngel/monolith-dashboard/issu
 const NAV_LINKS = [
   { href: "#overview", label: "Overview" },
   { href: "#apps", label: "Integrations" },
-  { href: "#problems", label: "Problems" },
+  { href: "#problems", label: "Ledger" },
+  { href: "#use-cases", label: "Use Cases" },
   { href: "/docs", label: "Docs" },
 ];
 
 const TICKER_ITEMS = [
+  "NOW STREAMING ACROSS APPS",
   "FAIL-CLOSED VALIDATION",
   "PERMANENT BIGQUERY RETENTION",
   "MULTI-USER MCP ACCESS",
-  "NON-BLOCKING POSTBACKS",
-  "ZERO SECRET OIDC AUTH",
+  "ZERO-SECRET OIDC AUTH",
 ];
 
 const INTEGRATION_BADGES = [
-  { name: "continuum-home", role: "Client App" },
-  { name: "Chayakudikanpooyalo", role: "Client App" },
-  { name: "monolith-api", role: "Ingestion Engine" },
-  { name: "monolith-dashboard", role: "Docs & MCP Host" },
-  { name: "BigQuery", role: "Data Warehouse" },
+  { name: "continuum-home", role: "Client App", status: "Active" },
+  { name: "Chayakudikanpooyalo", role: "Client App", status: "Active" },
+  { name: "monolith-api", role: "Ingestion Engine", status: "Core" },
+  { name: "monolith-dashboard", role: "Docs & MCP Host", status: "Core" },
+  { name: "BigQuery", role: "Data Warehouse", status: "Storage" },
+];
+
+const LEDGER_GROUPS = [
+  {
+    day: "DAY 01",
+    total: "~8 HRS",
+    rows: [
+      { id: "schema", label: "AUDIT SCHEMA + VALIDATION", hours: "~5" },
+      { id: "retry", label: "NON-BLOCKING POSTBACK RETRIES", hours: "~3" },
+    ],
+  },
+  {
+    day: "DAY 02",
+    total: "~8 HRS",
+    rows: [
+      { id: "oidc", label: "OIDC + ZERO-SECRET SERVICE AUTH", hours: "~4" },
+      { id: "bq", label: "BIGQUERY PARTITIONING + VIEWS", hours: "~3" },
+      { id: "guard", label: "FAIL-CLOSED PAYLOAD GUARD", hours: "~1" },
+    ],
+  },
+  {
+    day: "DAY 03",
+    total: "~8 HRS",
+    rows: [
+      { id: "mcp", label: "MULTI-USER MCP SERVER + TOOLS", hours: "~4" },
+      { id: "reports", label: "CROSS-APP CSV REPORT RUNNER", hours: "~2" },
+      { id: "rbac", label: "PER-APP SCOPED ACCESS CONTROL", hours: "~2" },
+    ],
+  },
+  {
+    day: "EVERY APP",
+    total: "0 HRS",
+    rows: [
+      { id: "ticket", label: "ONE INTEGRATION TICKET TO JOIN", hours: "→" },
+    ],
+  },
 ];
 
 const PROBLEM_CARDS = [
@@ -37,364 +74,512 @@ const PROBLEM_CARDS = [
     label: "Siloed",
     title: "Each app kept its own history, on its own",
     body: "continuum-home and Chayakudikanpooyalo each logged what happened inside them, but nowhere in the same place — auditing either meant digging through a different app every time.",
-    icon: (
-      <svg viewBox="0 0 64 64" className="w-10 h-10" fill="none" stroke="currentColor" strokeWidth="1.2">
-        <rect x="14" y="10" width="36" height="18" />
-        <rect x="14" y="36" width="36" height="18" />
-        <line x1="32" y1="28" x2="32" y2="36" strokeDasharray="2 3" />
-      </svg>
-    ),
   },
   {
     tag: "02",
     label: "Unaudited",
     title: "No record of what changed, or when",
     body: "Without a shared event log, answering \"what happened to this record and who touched it\" meant reconstructing history from application state after the fact.",
-    icon: (
-      <svg viewBox="0 0 64 64" className="w-10 h-10" fill="none" stroke="currentColor" strokeWidth="1.2">
-        <rect x="18" y="18" width="28" height="28" />
-        <circle cx="32" cy="10" r="4" />
-        <line x1="32" y1="14" x2="32" y2="18" />
-      </svg>
-    ),
   },
   {
     tag: "03",
     label: "Scattered",
     title: "Data lived in as many places as apps",
     body: "Every app had its own database, so there was never one place to point a query and get an answer across the whole ecosystem.",
-    icon: (
-      <svg viewBox="0 0 64 64" className="w-10 h-10" fill="none" stroke="currentColor" strokeWidth="1.2">
-        <circle cx="32" cy="32" r="18" />
-        <polygon points="32,20 42,32 32,44 22,32" />
-      </svg>
-    ),
   },
   {
     tag: "04",
     label: "Slow",
     title: "Cross-app reports meant manual joins",
     body: "Pulling one report across multiple apps meant exporting from each database separately and joining them by hand, every single time.",
-    icon: (
-      <svg viewBox="0 0 64 64" className="w-10 h-10" fill="none" stroke="currentColor" strokeWidth="1.2">
-        <polygon points="32,10 54,24 54,40 32,54 10,40 10,24" />
-        <polygon points="32,20 46,28 46,36 32,44 18,36 18,28" />
-      </svg>
-    ),
   },
 ];
 
 const USE_CASES = [
   {
-    title: "Event Audits, Per App",
+    title: "Event audits, per app",
     body: "Every domain event from continuum-home and Chayakudikanpooyalo is recorded the moment it happens — a full, permanent audit trail per app, no reconstruction required.",
   },
   {
-    title: "One Data Place",
+    title: "One data place",
     body: "Every app writes into the same permanent BigQuery warehouse instead of its own siloed database, so there's exactly one place to look, not one per app.",
   },
   {
-    title: "Query for Reports",
+    title: "Query for reports",
     body: "Run SQL straight against events.all_events for cross-app reports, or ask an MCP-connected AI agent the same question in plain English inside the IDE.",
   },
   {
-    title: "Adding the Next App",
+    title: "Adding the next app",
     body: "New apps join the same pipeline through one integration ticket — a registered sourceApp, an allowlisted event type, and a provisioned BigQuery table.",
   },
 ];
 
-function BlueprintObelisk({ className = "" }: { className?: string }) {
+const SPIRAL_RINGS = [
+  { r: 295, text: "THE AUDIT ARCHITECTURE  ·  EVENT STREAM  ·  BIGQUERY  ·  THE AUDIT ARCHITECTURE  ·  ", size: 11, speed: "72s", reverse: false, opacity: 0.72 },
+  { r: 248, text: "FAIL-CLOSED VALIDATION  ·  ZERO-SECRET OIDC  ·  MONOLITH API  ·  ", size: 10.5, speed: "58s", reverse: true, opacity: 0.58 },
+  { r: 204, text: "THE AUDIT ARCHITECTURE  ·  MCP TOOLS  ·  PERMANENT RETENTION  ·  ", size: 10, speed: "46s", reverse: false, opacity: 0.68 },
+  { r: 162, text: "CONTINUUM-HOME  ·  CHAYAKUDIKANPOOYALO  ·  EVENTS.ALL_EVENTS  ·  ", size: 9.5, speed: "38s", reverse: true, opacity: 0.5 },
+  { r: 122, text: "THE AUDIT ARCHITECTURE  ·  POSTBACK  ·  TELEMETRY  ·  ", size: 9, speed: "30s", reverse: false, opacity: 0.62 },
+  { r: 84, text: "MONOLITH  ·  AUDIT  ·  STREAM  ·  ", size: 8.5, speed: "22s", reverse: true, opacity: 0.45 },
+  { r: 48, text: "MONOLITH  ·  CORE  ·  ", size: 8, speed: "16s", reverse: false, opacity: 0.55 },
+];
+
+function ConcentricSpiralCanvas() {
+  const [boosted, setBoosted] = useState(false);
+
   return (
-    <svg viewBox="0 0 420 520" className={className} fill="none">
-      <defs>
-        <pattern id="hatch" width="6" height="6" patternTransform="rotate(45)" patternUnits="userSpaceOnUse">
-          <line x1="0" y1="0" x2="0" y2="6" stroke="var(--border-subtle)" strokeWidth="1" />
-        </pattern>
-      </defs>
-
-      {/* dimension line — height */}
-      <line x1="60" y1="40" x2="60" y2="460" stroke="var(--text-secondary)" strokeWidth="1" strokeDasharray="3 4" opacity="0.5" />
-      <line x1="52" y1="40" x2="68" y2="40" stroke="var(--text-secondary)" strokeWidth="1" opacity="0.5" />
-      <line x1="52" y1="460" x2="68" y2="460" stroke="var(--text-secondary)" strokeWidth="1" opacity="0.5" />
-      <text x="38" y="252" fontFamily="var(--font-mono)" fontSize="10" fill="var(--text-secondary)" opacity="0.7" transform="rotate(-90 38 252)">
-        ∞ RETENTION
-      </text>
-
-      {/* left facet */}
-      <polygon points="150,60 110,110 110,430 150,460" fill="var(--bg-card)" stroke="var(--text-primary)" strokeWidth="1.5" />
-      {/* right facet */}
-      <polygon points="150,60 190,110 190,430 150,460" fill="url(#hatch)" stroke="var(--text-primary)" strokeWidth="1.5" />
-      {/* top apex */}
-      <polygon points="150,60 110,110 150,124 190,110" fill="var(--bg-card)" stroke="var(--text-primary)" strokeWidth="1.5" />
-
-      {/* center seam */}
-      <line x1="150" y1="60" x2="150" y2="460" stroke="var(--accent)" strokeWidth="2.5" />
-      <circle cx="150" cy="60" r="3.5" fill="var(--accent)" />
-
-      {/* ground line */}
-      <line x1="70" y1="460" x2="230" y2="460" stroke="var(--text-primary)" strokeWidth="1.5" />
-
-      {/* annotation markers */}
-      <rect x="118" y="220" width="7" height="7" fill="var(--accent)" />
-      <rect x="176" y="330" width="7" height="7" fill="var(--accent)" />
-      <line x1="125" y1="223" x2="260" y2="223" stroke="var(--text-secondary)" strokeWidth="1" strokeDasharray="2 3" opacity="0.6" />
-      <text x="264" y="226" fontFamily="var(--font-mono)" fontSize="10" fill="var(--text-secondary)">EVENT_STREAM</text>
-
-      <line x1="183" y1="333" x2="290" y2="333" stroke="var(--text-secondary)" strokeWidth="1" strokeDasharray="2 3" opacity="0.6" />
-      <text x="294" y="336" fontFamily="var(--font-mono)" fontSize="10" fill="var(--text-secondary)">MCP_TOOLS</text>
-
-      {/* flanking server racks */}
-      {[[300, 340], [46, 380]].map(([x, y], i) => (
-        <g key={i} transform={`translate(${x} ${y})`} stroke="var(--text-secondary)" strokeWidth="1" opacity="0.55">
-          {[0, 10, 20, 30].map((dy) => (
-            <rect key={dy} x="0" y={dy} width="34" height="8" />
-          ))}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-function TechButton({
-  href,
-  target,
-  children,
-  variant = "default",
-}: {
-  href: string;
-  target?: string;
-  children: React.ReactNode;
-  variant?: "default" | "solid";
-}) {
-  const base =
-    "inline-flex items-stretch text-xs font-mono font-semibold uppercase tracking-wider transition-colors";
-  const solid = "bg-[var(--text-primary)] text-[var(--bg-primary)] hover:bg-[var(--accent)]";
-  const outline = "border border-[var(--border-strong)] text-[var(--text-primary)] hover:bg-[var(--text-primary)] hover:text-[var(--bg-primary)]";
-  return (
-    <a
-      href={href}
-      target={target}
-      rel={target ? "noopener noreferrer" : undefined}
-      className={`${base} ${variant === "solid" ? solid : outline} group`}
+    <div
+      onMouseDown={() => setBoosted(true)}
+      onMouseUp={() => setBoosted(false)}
+      onMouseLeave={() => setBoosted(false)}
+      onTouchStart={() => setBoosted(true)}
+      onTouchEnd={() => setBoosted(false)}
+      className="relative w-full h-full min-h-[460px] lg:min-h-[680px] bg-[#141413] overflow-hidden select-none flex items-center justify-center cursor-pointer group"
     >
-      <span className="px-5 py-3 flex items-center">{children}</span>
-      <span className={`flex items-center px-3.5 border-l ${variant === "solid" ? "border-[var(--bg-primary)]/25" : "border-[var(--border-strong)] group-hover:border-[var(--bg-primary)]/40"} border-dashed`}>
-        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-      </span>
-    </a>
+      {/* Subtle radial dot matrix */}
+      <div
+        className="absolute inset-0 opacity-25 pointer-events-none"
+        style={{
+          backgroundImage: "radial-gradient(#5A5852 1px, transparent 1px)",
+          backgroundSize: "16px 16px",
+        }}
+      />
+
+      <svg
+        viewBox="-340 -340 680 680"
+        className={`w-[125%] max-w-[680px] h-auto transition-transform duration-700 ${
+          boosted ? "scale-[1.06]" : "group-hover:scale-[1.02]"
+        }`}
+      >
+        <defs>
+          {SPIRAL_RINGS.map((ring, idx) => (
+            <path
+              key={idx}
+              id={`spiral-ring-${idx}`}
+              d={`M 0, -${ring.r} A ${ring.r},${ring.r} 0 1,1 -0.01,-${ring.r} Z`}
+            />
+          ))}
+        </defs>
+
+        {SPIRAL_RINGS.map((ring, idx) => (
+          <g
+            key={idx}
+            style={{
+              animation: `spin ${boosted ? "8s" : ring.speed} linear infinite ${ring.reverse ? "reverse" : "normal"}`,
+              transformOrigin: "0px 0px",
+            }}
+          >
+            <text
+              fill="#EFECE6"
+              fillOpacity={ring.opacity}
+              fontSize={ring.size}
+              fontFamily="var(--font-mono)"
+              letterSpacing="0.22em"
+            >
+              <textPath href={`#spiral-ring-${idx}`} startOffset="0%">
+                {ring.text}
+              </textPath>
+            </text>
+          </g>
+        ))}
+
+        {/* Center core marker */}
+        <circle cx="0" cy="0" r="4" fill="#F26522" />
+        <circle cx="0" cy="0" r="14" fill="none" stroke="#EFECE6" strokeOpacity="0.25" strokeDasharray="2 3" />
+      </svg>
+
+      {/* Interactive hint pill */}
+      <div className="absolute bottom-6 left-1/2 -translate-x-1/2 lg:left-auto lg:right-6 lg:translate-x-0 flex items-center gap-2">
+        <span className="px-2 py-1 rounded-[3px] bg-[#EFECE6] text-[#181817] font-mono text-[9px] font-semibold uppercase tracking-widest shadow-sm">
+          {boosted ? "STREAMING" : "CLICK & HOLD"}
+        </span>
+        <Link
+          href="/docs"
+          onClick={(e) => e.stopPropagation()}
+          className="px-2.5 py-1 rounded-[3px] bg-[#242422] hover:bg-[#2F2F2C] text-[#EFECE6] border border-[#383834] font-mono text-[9px] font-semibold uppercase tracking-widest transition-colors"
+        >
+          LEARN MORE
+        </Link>
+      </div>
+    </div>
   );
 }
 
-function DashboardCta() {
+function PixelSkyline() {
+  const bars = [
+    { h: 28, tag: "01" }, { h: 42, tag: "" }, { h: 34, tag: "OIDC" }, { h: 58, tag: "" },
+    { h: 46, tag: "" }, { h: 26, tag: "" }, { h: 64, tag: "STREAM" }, { h: 52, tag: "" },
+    { h: 38, tag: "" }, { h: 48, tag: "" }, { h: 74, tag: "BIGQUERY" }, { h: 56, tag: "" },
+    { h: 32, tag: "" }, { h: 44, tag: "" }, { h: 62, tag: "MCP" }, { h: 40, tag: "" },
+    { h: 30, tag: "" }, { h: 54, tag: "" }, { h: 68, tag: "POSTBACK" }, { h: 44, tag: "" },
+    { h: 36, tag: "" }, { h: 50, tag: "" }, { h: 38, tag: "" }, { h: 28, tag: "99" },
+  ];
+
+  return (
+    <div className="w-full overflow-hidden bg-[#EFECE6] pt-12">
+      <div className="grid grid-cols-12 sm:grid-cols-24 items-end gap-[2px] px-1">
+        {bars.map((bar, i) => (
+          <div key={i} className="flex flex-col items-center">
+            {bar.tag && (
+              <span className="hidden sm:block font-mono text-[8px] tracking-widest text-[#6F6D68] mb-1.5 uppercase">
+                {bar.tag}
+              </span>
+            )}
+            <div
+              className="w-full bg-[#141413] relative overflow-hidden"
+              style={{ height: `${bar.h}px` }}
+            >
+              {i % 5 === 2 && (
+                <div className="w-1.5 h-1.5 bg-[#EFECE6] mx-auto mt-2 opacity-80" />
+              )}
+              {i % 7 === 3 && (
+                <div className="w-1.5 h-1.5 bg-[#F26522] mx-auto mt-3" />
+              )}
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="h-10 bg-[#141413] border-t border-[#262624]" />
+    </div>
+  );
+}
+
+function DashboardButton({ compact = false }: { compact?: boolean }) {
   const { status } = useSession();
   const authed = status === "authenticated";
-  const cls =
-    "inline-flex items-stretch text-xs font-mono font-semibold uppercase tracking-wider transition-colors bg-[var(--text-primary)] text-[var(--bg-primary)] hover:bg-[var(--accent)] group";
-  const body = (
-    <>
-      <span className="px-4 py-2.5 flex items-center">{authed ? "Open dashboard" : "Sign in"}</span>
-      <span className="flex items-center px-3 border-l border-[var(--bg-primary)]/25 border-dashed">
-        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
-      </span>
-    </>
+  const label = authed ? "Open Dashboard" : "Get Access";
+
+  const className = compact
+    ? "relative inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[#EFECE6] text-[#181817] hover:bg-white font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer"
+    : "relative inline-flex items-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer";
+
+  const dot = (
+    <span className="w-1.5 h-1.5 rounded-full bg-[#F26522] shrink-0" aria-hidden="true" />
   );
+
   return authed ? (
-    <Link href="/audit" className={cls}>
-      {body}
+    <Link href="/audit" className={className}>
+      <span>{label}</span>
+      {dot}
     </Link>
   ) : (
-    <button type="button" onClick={() => signIn("google", { callbackUrl: "/audit" })} className={cls}>
-      {body}
+    <button
+      type="button"
+      onClick={() => signIn("google", { callbackUrl: "/audit" })}
+      className={className}
+    >
+      <span>{label}</span>
+      {dot}
     </button>
   );
 }
 
 export function LandingPage() {
   const [openCase, setOpenCase] = useState(0);
+  const [activeLedgerRow, setActiveLedgerRow] = useState("guard");
 
   return (
-    <div className="min-h-screen bg-[var(--bg-primary)] font-sans text-[var(--text-primary)] selection:bg-[var(--text-primary)] selection:text-[var(--bg-primary)] antialiased">
-      <div className="h-1 w-full bg-[var(--text-primary)]" />
+    <div className="min-h-screen bg-[#EFECE6] font-sans text-[#181817] selection:bg-[#181817] selection:text-[#EFECE6] antialiased">
+      {/* ─── FLOATING DARK PILL NAVBAR ─── */}
+      <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-24px)] max-w-[660px]">
+        <div className="rounded-[8px] bg-[#181817]/95 backdrop-blur-md border border-[#2D2D2B] shadow-[0_14px_36px_rgba(20,20,19,0.22)] overflow-hidden">
+          <div className="px-3 py-2 flex items-center justify-between gap-3">
+            <Link href="/" className="flex items-center gap-2 shrink-0">
+              <div className="w-6 h-6 rounded-[4px] bg-[#252523] border border-[#353532] flex items-center justify-center">
+                <MonolithLogo size={14} />
+              </div>
+              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-[#EFECE6] hidden sm:inline">
+                Monolith
+              </span>
+            </Link>
 
-      {/* ─── HEADER ─── */}
-      <header className="sticky top-0 z-50 border-b border-[var(--border-strong)] bg-[var(--bg-primary)]/95 backdrop-blur-md">
-        <div className="max-w-[1320px] mx-auto px-6 sm:px-8 py-4 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <MonolithLogo size={26} />
-            <span className="font-display font-black text-xl tracking-wide uppercase">Monolith</span>
-          </div>
-
-          <nav className="hidden md:flex items-center gap-8 text-[11px] font-mono font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
-            {NAV_LINKS.map((link) => (
-              <a key={link.href} href={link.href} className="hover:text-[var(--text-primary)] transition-colors">
-                {link.label}
+            <nav className="flex items-center gap-3 sm:gap-5 overflow-x-auto scrollbar-none">
+              {NAV_LINKS.map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  className="text-[10px] font-mono font-medium uppercase tracking-[0.12em] text-[#B8B5AE] hover:text-[#EFECE6] transition-colors whitespace-nowrap"
+                >
+                  {link.label}
+                </a>
+              ))}
+              <a
+                href={GITHUB_ISSUE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono font-medium uppercase tracking-[0.12em] text-[#B8B5AE] hover:text-[#EFECE6] transition-colors whitespace-nowrap"
+              >
+                <span>Ticket</span>
+                <span className="w-1 h-1 rounded-full bg-[#F26522]" />
               </a>
-            ))}
-          </nav>
+            </nav>
 
-          <div className="flex items-center gap-4 sm:gap-6">
-            <a
-              href={GITHUB_ISSUE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-widest text-[var(--accent)] hover:opacity-70 transition-opacity"
-            >
-              <span>Integration Ticket</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </a>
-            <DashboardCta />
+            <DashboardButton compact />
           </div>
-        </div>
-      </header>
 
-      {/* ─── HERO CANVAS ─── */}
-      <section id="overview" className="max-w-[1320px] mx-auto px-6 sm:px-8">
-        <div className="relative crosshair border border-[var(--border-subtle)] mt-0">
-          <div className="absolute -top-[7px] -right-[6px] font-mono text-sm text-[var(--text-secondary)]/60 select-none">+</div>
-          <div className="absolute -bottom-[7px] -left-[6px] font-mono text-sm text-[var(--text-secondary)]/60 select-none">+</div>
-          <div className="absolute -bottom-[7px] -right-[6px] font-mono text-sm text-[var(--text-secondary)]/60 select-none">+</div>
-          <div className="ruler-x ruler-y dot-grid flex items-center justify-center py-16 sm:py-24 px-6">
-            <BlueprintObelisk className="w-full max-w-[420px] h-auto" />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-8 lg:gap-16 border-b border-[var(--border-subtle)] pb-10 pt-8 sm:pt-10">
-          <h1 className="font-display font-black text-4xl sm:text-6xl lg:text-[64px] leading-[0.95] tracking-tight uppercase">
-            An audit engine for every app you ship
-          </h1>
-          <div className="space-y-5 lg:pt-2">
-            <p className="text-sm text-[var(--text-secondary)] leading-relaxed">
-              Monolith audits every event from every app you run — continuum-home, Chayakudikanpooyalo, and
-              whatever&apos;s next — into one permanent BigQuery warehouse, so there&apos;s a single place to
-              query for reports instead of one database per app.
-            </p>
-            <div className="flex flex-wrap items-center gap-4">
-              <DashboardCta />
-              <a href="#apps" className="inline-flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-widest text-[var(--accent)] hover:opacity-70 transition-opacity">
-                <span>Discover More</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </a>
+          {/* Bottom Ticker Strip inside Pill */}
+          <div className="bg-[#EFECE6] text-[#181817] border-t border-[#2D2D2B] py-1 overflow-hidden">
+            <div className="flex w-max animate-marquee gap-8 text-[9px] font-mono font-semibold uppercase tracking-[0.16em]">
+              {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
+                <span key={i} className="flex items-center gap-2 shrink-0">
+                  <span className="w-1 h-1 rounded-full bg-[#F26522]" />
+                  {item}
+                </span>
+              ))}
             </div>
           </div>
         </div>
+      </div>
 
-        {/* marquee ticker */}
-        <div className="overflow-hidden border-b border-[var(--border-subtle)] py-3">
-          <div className="flex w-max animate-marquee gap-10 text-[11px] font-mono font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
-            {[...TICKER_ITEMS, ...TICKER_ITEMS].map((item, i) => (
-              <span key={i} className="flex items-center gap-2 shrink-0">
-                <span className="w-1.5 h-1.5 bg-[var(--accent)] rotate-45 shrink-0" />
-                {item}
-              </span>
-            ))}
+      {/* ─── SPLIT-SCREEN HERO ─── */}
+      <section
+        id="overview"
+        className="grid grid-cols-1 lg:grid-cols-2 min-h-[calc(100vh-16px)] border-b border-[#DCD8CE]"
+      >
+        {/* Left Alabaster Editorial Column */}
+        <div className="flex flex-col justify-between px-6 sm:px-12 lg:px-16 pt-28 pb-10 lg:pt-32 lg:pb-12">
+          <div />
+
+          <div className="max-w-[500px] space-y-6 my-auto py-8">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6F6D68]">
+              Central Audit Telemetry for Every App.
+            </div>
+
+            <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-semibold tracking-[-0.03em] leading-[1.04] text-[#181817]">
+              The audit trail apps don&apos;t reinvent.
+            </h1>
+
+            <p className="text-[13.5px] sm:text-sm text-[#6F6D68] leading-relaxed">
+              Every domain event from <code className="font-mono text-xs text-[#181817]">continuum-home</code>,{" "}
+              <code className="font-mono text-xs text-[#181817]">Chayakudikanpooyalo</code>, and whatever ships
+              next — validated fail-closed, streamed into one permanent BigQuery warehouse, and queryable over
+              MCP.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-2.5 pt-1">
+              <DashboardButton />
+              <Link
+                href="/docs"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#E3E0D8] hover:bg-[#D8D4CA] text-[#181817] font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors"
+              >
+                Read Docs
+              </Link>
+            </div>
+          </div>
+
+          <a
+            href="#problems"
+            className="inline-flex items-center gap-2 text-[10px] font-mono font-medium uppercase tracking-[0.14em] text-[#6F6D68] hover:text-[#181817] transition-colors w-fit"
+          >
+            <span className="w-4 h-4 rounded-full border border-[#CFCBC0] flex items-center justify-center">
+              <ArrowDown className="w-2.5 h-2.5" />
+            </span>
+            <span>Scroll to dive in</span>
+          </a>
+        </div>
+
+        {/* Right Dark Concentric Spiral Column */}
+        <ConcentricSpiralCanvas />
+      </section>
+
+      {/* ─── METRIC + RECEIPT LEDGER SECTION ─── */}
+      <section id="problems" className="max-w-[1320px] mx-auto px-6 sm:px-10 py-16 sm:py-24 border-b border-[#DCD8CE]">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-12 lg:gap-16 items-start">
+          {/* Left Big Metric */}
+          <div className="space-y-8">
+            <div className="space-y-3 max-w-[400px]">
+              <h2 className="text-2xl sm:text-3xl font-medium tracking-[-0.025em] leading-[1.15] text-[#181817]">
+                Building audit plumbing alone costs you days. Every single time.
+              </h2>
+              <p className="text-xs sm:text-[13px] text-[#6F6D68] leading-relaxed">
+                This is the part nobody quotes for and everybody rebuilds. Days gone before the real product
+                work starts.
+              </p>
+            </div>
+
+            <div className="space-y-3 pt-4">
+              <div className="text-7xl sm:text-[96px] font-medium tracking-[-0.04em] leading-none text-[#181817] tabular-nums">
+                ~24
+              </div>
+              <div className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-[0.14em] text-[#6F6D68]">
+                <span>Hours saved per project</span>
+                <span className="px-1.5 py-0.5 rounded-[3px] bg-[#E3E0D8] text-[#181817] font-semibold">
+                  3 FULL DAYS
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Right Dashed Receipt / Ledger Card */}
+          <div className="relative border border-dashed border-[#CFCBC0] bg-[#F7F5F0]/80 p-5 sm:p-7 font-mono">
+            <span className="absolute -top-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
+            <span className="absolute -top-[9px] -right-[5px] text-xs text-[#9C9990] select-none">+</span>
+            <span className="absolute -bottom-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
+            <span className="absolute -bottom-[9px] -right-[5px] text-xs text-[#9C9990] select-none">+</span>
+
+            <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6F6D68] pb-4 border-b border-dashed border-[#CFCBC0]">
+              <span>ESTIMATE</span>
+              <span>NEVER QUOTED</span>
+            </div>
+
+            <div className="divide-y divide-dashed divide-[#DCD8CE]">
+              {LEDGER_GROUPS.map((group) => (
+                <div key={group.day} className="py-4 space-y-2">
+                  <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.14em] text-[#6F6D68]">
+                    <span>{group.day}</span>
+                    <span>{group.total}</span>
+                  </div>
+                  <div className="space-y-1">
+                    {group.rows.map((row) => {
+                      const active = activeLedgerRow === row.id;
+                      return (
+                        <button
+                          key={row.id}
+                          type="button"
+                          onMouseEnter={() => setActiveLedgerRow(row.id)}
+                          onClick={() => setActiveLedgerRow(row.id)}
+                          className={`w-full flex items-center gap-2 px-2 py-1 rounded-[3px] text-[11px] uppercase tracking-wider transition-colors text-left cursor-pointer ${
+                            active
+                              ? "bg-[#181817] text-[#EFECE6]"
+                              : "text-[#181817] hover:bg-[#E3E0D8]/60"
+                          }`}
+                        >
+                          <span className="shrink-0">{row.label}</span>
+                          <span
+                            className={`flex-1 border-b border-dotted ${
+                              active ? "border-[#6F6D68]" : "border-[#CFCBC0]"
+                            }`}
+                          />
+                          <span className="shrink-0 tabular-nums">{row.hours}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </section>
 
       {/* ─── INTEGRATION STRIP ─── */}
-      <section id="apps" className="max-w-[1320px] mx-auto px-6 sm:px-8 border-b border-[var(--border-subtle)] py-6">
-        <p className="text-[11px] font-mono text-[var(--text-secondary)] uppercase tracking-widest mb-5">
-          Works natively across the stack, including Next.js, Spring Boot, BigQuery, and MCP.
-        </p>
-        <div className="grid grid-cols-2 sm:grid-cols-5 border border-[var(--border-subtle)] divide-x divide-[var(--border-subtle)]">
+      <section id="apps" className="max-w-[1320px] mx-auto px-6 sm:px-10 py-14 border-b border-[#DCD8CE]">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6">
+          <div>
+            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68] mb-2">
+              Connected Stack
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[#181817]">
+              Works natively across Next.js, Spring Boot, BigQuery, and MCP.
+            </h2>
+          </div>
+          <a
+            href={GITHUB_ISSUE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-[11px] font-mono font-semibold uppercase tracking-wider text-[#181817] hover:text-[#F26522] transition-colors shrink-0"
+          >
+            <span>Open Integration Ticket</span>
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </a>
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#DCD8CE] rounded-[6px] overflow-hidden bg-[#F7F5F0] divide-y sm:divide-y-0 sm:divide-x divide-[#DCD8CE]">
           {INTEGRATION_BADGES.map((badge) => (
-            <div key={badge.name} className="p-4 sm:p-5 space-y-1">
-              <div className="font-mono text-xs sm:text-sm font-bold truncate">{badge.name}</div>
-              <div className="text-[10px] text-[var(--text-secondary)] uppercase tracking-wide">{badge.role}</div>
+            <div key={badge.name} className="p-4 sm:p-5 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono text-[10px] uppercase tracking-wider text-[#6F6D68]">
+                  {badge.role}
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#F26522]/80" />
+              </div>
+              <div className="font-mono text-xs sm:text-sm font-semibold text-[#181817] truncate">
+                {badge.name}
+              </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ─── PROBLEMS ─── */}
-      <section id="problems" className="max-w-[1320px] mx-auto px-6 sm:px-8 border-b border-[var(--border-subtle)] py-14 sm:py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1fr] gap-6 lg:gap-16 mb-12">
-          <div className="space-y-4">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[var(--text-secondary)]">Problems</span>
-            <h2 className="font-display font-black text-3xl sm:text-5xl leading-[0.95] uppercase tracking-tight">
-              Before Monolith, every app was its own island
+      {/* ─── WHY MONOLITH (4-CARD GRID) ─── */}
+      <section className="max-w-[1320px] mx-auto px-6 sm:px-10 py-16 border-b border-[#DCD8CE]">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-16 mb-10">
+          <div className="space-y-2">
+            <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68]">
+              Before Monolith
+            </span>
+            <h2 className="text-2xl sm:text-4xl font-semibold tracking-[-0.025em] leading-[1.1] text-[#181817]">
+              Every app was its own island.
             </h2>
           </div>
-          <p className="text-sm text-[var(--text-secondary)] leading-relaxed lg:pt-8">
-            continuum-home and Chayakudikanpooyalo each ran fine on their own, but nothing tied them
-            together — no shared audit trail, no shared storage, no way to ask one question across both.
+          <p className="text-xs sm:text-sm text-[#6F6D68] leading-relaxed lg:pt-6">
+            continuum-home and Chayakudikanpooyalo each ran fine on their own, but nothing tied them together —
+            no shared audit trail, no shared storage, no way to ask one question across both.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-[var(--border-subtle)] divide-y sm:divide-y-0 sm:divide-x divide-[var(--border-subtle)]">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border border-dashed border-[#CFCBC0] rounded-[6px] bg-[#F7F5F0] divide-y sm:divide-y-0 sm:divide-x divide-dashed divide-[#CFCBC0]">
           {PROBLEM_CARDS.map((card) => (
-            <div key={card.tag} className="p-6 flex flex-col gap-6">
-              <div className="flex items-center justify-between text-[11px] font-mono font-bold uppercase tracking-widest">
+            <div key={card.tag} className="p-6 flex flex-col justify-between gap-6">
+              <div className="flex items-center justify-between text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[#6F6D68]">
                 <span>{card.label}</span>
-                <span className="text-[var(--text-secondary)]">[{card.tag}]</span>
+                <span>[{card.tag}]</span>
               </div>
-              <div className="text-[var(--text-secondary)]">{card.icon}</div>
-              <div className="border-t border-dashed border-[var(--border-subtle)] pt-4 space-y-2">
-                <h3 className="font-display font-bold text-lg leading-tight uppercase tracking-tight">{card.title}</h3>
-                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">{card.body}</p>
+              <div className="space-y-2">
+                <h3 className="text-base font-semibold tracking-[-0.015em] leading-snug text-[#181817]">
+                  {card.title}
+                </h3>
+                <p className="text-xs text-[#6F6D68] leading-relaxed">{card.body}</p>
               </div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ─── SOLUTION SPLIT ─── */}
-      <section id="validation" className="max-w-[1320px] mx-auto px-6 sm:px-8 border-b border-[var(--border-subtle)] py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
-        <div className="border border-[var(--border-subtle)] p-8 flex items-center justify-center bg-[var(--bg-card)]">
-          <svg viewBox="0 0 320 280" className="w-full max-w-[320px] h-auto" fill="none" stroke="currentColor" strokeWidth="1.2">
-            <rect x="20" y="200" width="60" height="60" />
-            <rect x="130" y="150" width="60" height="110" />
-            <rect x="240" y="90" width="60" height="170" />
-            <line x1="50" y1="200" x2="160" y2="150" strokeDasharray="3 4" opacity="0.6" />
-            <line x1="160" y1="150" x2="270" y2="90" strokeDasharray="3 4" opacity="0.6" />
-            <circle cx="50" cy="200" r="4" fill="var(--accent)" stroke="none" />
-            <circle cx="160" cy="150" r="4" fill="var(--accent)" stroke="none" />
-            <circle cx="270" cy="90" r="4" fill="var(--accent)" stroke="none" />
-          </svg>
-        </div>
-        <div className="space-y-6">
-          <p className="font-display font-black text-3xl sm:text-4xl leading-[1.05] uppercase tracking-tight">
-            One audit trail per app, one warehouse for all of them, one place to run the query — that&apos;s
-            the whole job. Monolith handles the ingestion and validation so{" "}
-            <span className="text-[var(--text-secondary)]">the report is always one query away.</span>
-          </p>
-          <TechButton href="/docs">Explore the docs</TechButton>
-        </div>
-      </section>
-
-      {/* ─── USE CASES ─── */}
-      <section className="max-w-[1320px] mx-auto px-6 sm:px-8 border-b border-[var(--border-subtle)] py-14 sm:py-20 grid grid-cols-1 lg:grid-cols-2 gap-12 items-start">
-        <div className="border border-[var(--border-subtle)] p-8 flex items-center justify-center bg-[var(--bg-card)] lg:sticky lg:top-24">
-          <BlueprintObelisk className="w-full max-w-[300px] h-auto" />
-        </div>
-        <div>
-          <div className="space-y-3 mb-8">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[var(--text-secondary)]">Use Cases</span>
-            <h2 className="font-display font-black text-3xl sm:text-5xl leading-[0.95] uppercase tracking-tight">
-              What Monolith is actually for
+      {/* ─── USE CASES ACCORDION ─── */}
+      <section id="use-cases" className="max-w-[1320px] mx-auto px-6 sm:px-10 py-16 sm:py-20">
+        <div className="grid grid-cols-1 lg:grid-cols-[0.9fr_1.1fr] gap-12 items-start">
+          <div className="space-y-4">
+            <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.16em] text-[#6F6D68]">
+              Use Cases
+            </span>
+            <h2 className="text-3xl sm:text-4xl font-semibold tracking-[-0.025em] leading-[1.1] text-[#181817]">
+              What Monolith is actually for.
             </h2>
+            <p className="text-xs sm:text-sm text-[#6F6D68] leading-relaxed max-w-[380px]">
+              One audit trail per app, one warehouse for all of them, one place to run the query.
+            </p>
+            <div className="pt-2">
+              <Link
+                href="/docs"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[4px] bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors"
+              >
+                <span>Explore Full Specs</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
 
-          <div className="border-t border-dashed border-[var(--border-subtle)]">
+          <div className="border-t border-dashed border-[#CFCBC0]">
             {USE_CASES.map((useCase, i) => {
               const isOpen = openCase === i;
               return (
-                <div key={useCase.title} className="border-b border-dashed border-[var(--border-subtle)]">
+                <div key={useCase.title} className="border-b border-dashed border-[#CFCBC0]">
                   <button
                     onClick={() => setOpenCase(isOpen ? -1 : i)}
-                    className="w-full flex items-center justify-between py-4 text-left"
+                    className="w-full flex items-center justify-between py-4 text-left cursor-pointer group"
                   >
-                    <span className="font-display font-bold text-xl sm:text-2xl uppercase tracking-tight">
+                    <span className="text-lg sm:text-xl font-medium tracking-[-0.02em] text-[#181817] group-hover:text-[#6F6D68] transition-colors">
                       {useCase.title}
                     </span>
                     {isOpen ? (
-                      <Minus className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+                      <Minus className="w-4 h-4 text-[#F26522] shrink-0" />
                     ) : (
-                      <Plus className="w-4 h-4 text-[var(--text-secondary)] shrink-0" />
+                      <Plus className="w-4 h-4 text-[#6F6D68] shrink-0" />
                     )}
                   </button>
                   {isOpen && (
-                    <p className="pb-4 text-xs text-[var(--text-secondary)] leading-relaxed max-w-[440px] animate-fadeIn">
+                    <p className="pb-4 text-xs sm:text-[13px] text-[#6F6D68] leading-relaxed max-w-[520px] animate-fadeIn">
                       {useCase.body}
                     </p>
                   )}
@@ -405,45 +590,29 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* ─── DOCUMENTATION TEASER ─── */}
-      <section id="docs" className="max-w-[1320px] mx-auto px-6 sm:px-8 py-14 sm:py-20 border-b border-[var(--border-subtle)]">
-        <div className="border border-[var(--border-subtle)] p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-8 items-center bg-[var(--bg-card)]">
-          <div className="space-y-3">
-            <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[var(--text-secondary)]">Documentation</span>
-            <h2 className="font-display font-black text-3xl sm:text-5xl leading-[0.95] uppercase tracking-tight">
-              Full specification &amp; API reference
-            </h2>
-            <p className="text-sm text-[var(--text-secondary)] max-w-[560px]">
-              MCP integration, adding a new application, postback payload contracts, authentication, and the
-              BigQuery schema powering everything above — laid out as a dedicated reference with paged
-              navigation.
-            </p>
-          </div>
-          <TechButton href="/docs" variant="solid">Open Documentation</TechButton>
-        </div>
-      </section>
+      {/* ─── PIXEL SKYLINE & FOOTER ─── */}
+      <PixelSkyline />
 
-      {/* ─── FOOTER ─── */}
-      <footer className="border-t border-[var(--border-strong)] py-10 px-6 sm:px-8">
+      <footer className="bg-[#141413] text-[#EFECE6] py-8 px-6 sm:px-10 border-t border-[#242422]">
         <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="flex items-center gap-2.5">
-            <MonolithLogo size={20} />
-            <span className="font-display font-black text-sm uppercase tracking-wide">Monolith</span>
-            <span className="text-[10px] font-mono text-[var(--text-secondary)] uppercase tracking-widest ml-2">
+            <MonolithLogo size={18} />
+            <span className="font-mono text-xs font-bold uppercase tracking-widest">Monolith</span>
+            <span className="text-[10px] font-mono text-[#8A8780] uppercase tracking-widest ml-2">
               Central Audit Telemetry Engine
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-6 text-[11px] font-mono font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
-            <a href="#overview" className="hover:text-[var(--text-primary)] transition-colors">Overview</a>
-            <a href="/docs" className="hover:text-[var(--text-primary)] transition-colors">Docs</a>
-            <a href="/terms" className="hover:text-[var(--text-primary)] transition-colors">Terms</a>
-            <a href="/privacy" className="hover:text-[var(--text-primary)] transition-colors">Privacy</a>
+          <div className="flex flex-wrap items-center gap-6 text-[10px] font-mono font-medium uppercase tracking-[0.14em] text-[#8A8780]">
+            <a href="#overview" className="hover:text-[#EFECE6] transition-colors">Overview</a>
+            <Link href="/docs" className="hover:text-[#EFECE6] transition-colors">Docs</Link>
+            <Link href="/terms" className="hover:text-[#EFECE6] transition-colors">Terms</Link>
+            <Link href="/privacy" className="hover:text-[#EFECE6] transition-colors">Privacy</Link>
             <a
               href={GITHUB_ISSUE_URL}
               target="_blank"
               rel="noreferrer"
-              className="flex items-center gap-1.5 text-[var(--accent)] hover:opacity-70 transition-opacity"
+              className="flex items-center gap-1.5 text-[#EFECE6] hover:text-[#F26522] transition-colors"
             >
               Report an Issue <ArrowRight className="w-3 h-3" />
             </a>

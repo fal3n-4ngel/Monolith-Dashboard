@@ -251,7 +251,7 @@ export function AuditStreamDashboard() {
           <button
             onClick={() => load(filters, "replace", true)}
             disabled={loading}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 border border-[var(--border-subtle)] text-[10px] sm:text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[var(--bg-card)] transition-colors disabled:opacity-50 cursor-pointer"
+            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[4px] bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)] text-[10px] sm:text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[var(--bg-surface)] transition-colors disabled:opacity-50 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
             <span className="hidden sm:inline">Refresh</span>
@@ -278,7 +278,7 @@ export function AuditStreamDashboard() {
 
         {/* Filters Panel (Always open on lg, collapsible on mobile) */}
         <div
-          className={`border border-[var(--border-subtle)] bg-[var(--bg-card)] ${
+          className={`rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] ${
             mobileFilterOpen ? "block" : "hidden lg:block"
           }`}
         >
@@ -346,16 +346,17 @@ export function AuditStreamDashboard() {
             <div className="flex flex-wrap items-center gap-3 px-3 sm:px-4 pb-3 sm:pb-4">
               <button
                 type="submit"
-                className="flex items-center gap-2 px-3 py-2 bg-[var(--text-primary)] text-[var(--bg-primary)] text-xs font-mono font-semibold uppercase tracking-widest hover:opacity-90 transition-opacity cursor-pointer"
+                className="flex items-center gap-2 px-3.5 py-2 rounded-[4px] bg-[var(--text-primary)] text-[var(--bg-primary)] text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[#2B2B29] transition-colors cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5" />
-                Fetch from Server
+                <span>Fetch from Server</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
               </button>
               {hasActiveFilters && (
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="px-3 py-2 border border-[var(--border-subtle)] text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[var(--bg-primary)] transition-colors cursor-pointer"
+                  className="px-3 py-2 rounded-[4px] bg-[var(--bg-surface)] text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[#D8D4CA] transition-colors cursor-pointer"
                 >
                   Clear Filters
                 </button>
@@ -376,7 +377,7 @@ export function AuditStreamDashboard() {
         )}
 
         {/* Audit Log Entries View */}
-        <div className="border border-[var(--border-subtle)] bg-[var(--bg-card)] overflow-hidden">
+        <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] overflow-hidden">
           {loading ? (
             <div className="py-16 text-center text-xs text-[var(--text-secondary)] font-mono">
               <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />

@@ -14,7 +14,7 @@ const SITE_DESCRIPTION =
   "Documentation portal and Model Context Protocol server for Monolith — the audit trail and BigQuery data warehouse behind continuum-home, Chayakudikanpooyalo, and every app that streams through monolith-api.";
 
 export const viewport: Viewport = {
-  themeColor: "#F5F1E7",
+  themeColor: "#EFECE6",
   width: "device-width",
   initialScale: 1,
   maximumScale: 5,
