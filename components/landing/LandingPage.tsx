@@ -125,6 +125,7 @@ function SmoothSpiralCanvas({
       { r: 238, text: "FAIL-CLOSED INGEST  ·  PER-APP SCOPING  ·  POSTBACK  ·  ", speed: -0.65, alpha: 0.62 },
       { r: 292, text: "EVERY APP'S DATA  ·  ONE PLACE TO ASK  ·  MONOLITH  ·  ", speed: 0.5, alpha: 0.75 },
       { r: 348, text: "OIDC AUTH  ·  CSV REPORTS  ·  AUDIT ARCHITECTURE  ·  ", speed: -0.4, alpha: 0.5 },
+      { r: 406, text: "CONTINUUM-HOME  ·  MONOLITH-API  ·  EVENTS.ALL_EVENTS  ·  ", speed: 0.32, alpha: 0.38 },
     ];
 
     const resize = () => {
@@ -489,13 +490,17 @@ function HeroToDatasetSequence() {
 
       {/* Desktop Portal Choreography (lg+) */}
       <section id="overview" ref={trackRef} className="hidden lg:block relative h-[240vh] bg-[#EFECE6]">
+        <div id="dataset-anchor" className="absolute top-[56%] left-0 w-px h-px pointer-events-none" />
         <div className="sticky top-14 h-[calc(100dvh-56px)] w-full overflow-hidden">
           {/* Layer 1: Hero Left Editorial */}
           <div
             ref={heroLeftRef}
-            className="relative z-10 w-1/2 h-full flex flex-col justify-between px-12 xl:px-16 py-8 xl:py-12 will-change-transform"
+            className="relative z-10 w-1/2 h-full flex flex-col justify-between px-12 xl:px-16 py-8 xl:py-10 will-change-transform"
           >
-            <div />
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-[#6F6D68] border-b border-dashed border-[#CFCBC0] pb-3">
+              <span>SPEC // AUDIT TELEMETRY</span>
+              <span>BIGQUERY · MCP · OIDC</span>
+            </div>
             <div className="max-w-[500px] space-y-6 my-auto">
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[#E3E0D8] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#181817]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#F26522]" />
@@ -526,11 +531,11 @@ function HeroToDatasetSequence() {
             </div>
 
             <a
-              href="#dataset"
-              className="inline-flex items-center gap-2 text-[10px] font-mono font-medium uppercase tracking-[0.14em] text-[#6F6D68] hover:text-[#181817] transition-colors w-fit"
+              href="#dataset-anchor"
+              className="inline-flex items-center gap-2 text-[10px] font-mono font-medium uppercase tracking-[0.14em] text-[#6F6D68] hover:text-[#181817] transition-colors w-fit group"
             >
-              <span className="w-4 h-4 rounded-full border border-[#CFCBC0] flex items-center justify-center">
-                <ArrowDown className="w-2.5 h-2.5" />
+              <span className="w-4 h-4 rounded-full border border-[#CFCBC0] group-hover:border-[#181817] flex items-center justify-center transition-colors">
+                <ArrowDown className="w-2.5 h-2.5 group-hover:translate-y-0.5 transition-transform" />
               </span>
               <span>Scroll to dive in</span>
             </a>
@@ -792,15 +797,18 @@ export function LandingPage() {
           </div>
 
           <nav className="hidden md:flex items-center gap-7">
-            {NAV_LINKS.map((link) => (
-              <a
-                key={link.href}
-                href={link.href}
-                className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#6F6D68] hover:text-[#181817] transition-colors"
-              >
-                {link.label}
-              </a>
-            ))}
+            {NAV_LINKS.map((link) => {
+              const href = link.href === "#dataset" ? "#dataset-anchor" : link.href;
+              return (
+                <a
+                  key={link.href}
+                  href={href}
+                  className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-[#6F6D68] hover:text-[#181817] transition-colors"
+                >
+                  {link.label}
+                </a>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-3">
@@ -846,9 +854,12 @@ export function LandingPage() {
             <AsciiSphereCanvas />
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-[#2A2A27] pt-8 gap-8">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 border-t border-[#2A2A27] pt-8 gap-4">
             {CAPABILITIES.map((cap) => (
-              <div key={cap.num} className="space-y-2">
+              <div
+                key={cap.num}
+                className="p-4 rounded-[6px] border border-transparent hover:border-[#2E2E2B] hover:bg-[#1A1A18] transition-colors space-y-2"
+              >
                 <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#A8A59E]">
                   <span className="text-[#F26522] mr-1.5">{cap.num} /</span>
                   {cap.title}
