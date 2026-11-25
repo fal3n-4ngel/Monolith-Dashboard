@@ -95,15 +95,17 @@ export function NavigationHeader() {
           <div className="relative border-l border-[var(--border-subtle)] pl-3" ref={menuRef}>
             <button
               onClick={() => setMenuOpen((v) => !v)}
-              className="flex items-center space-x-2 px-2.5 py-1 hover:bg-[var(--border-subtle)]/60 transition-all font-bold text-xs text-[var(--text-primary)] group"
+              className="flex items-center space-x-2 px-2.5 py-1 rounded-[4px] hover:bg-[var(--bg-surface)]/70 transition-all font-semibold text-xs text-[var(--text-primary)] group cursor-pointer"
             >
-              <MonolithLogo size={22} />
+              <div className="w-5 h-5 rounded-[3px] bg-[#181817] flex items-center justify-center">
+                <MonolithLogo size={12} />
+              </div>
               <span>{headerLabel}</span>
               <ChevronDown className={`w-3.5 h-3.5 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)] transition-transform ${menuOpen ? "rotate-180" : ""}`} />
             </button>
 
             {menuOpen && (
-              <div className="absolute left-0 top-full mt-2 w-64 border border-[var(--border-strong)] bg-[var(--bg-card)] p-2 z-50 animate-fadeIn">
+              <div className="absolute left-0 top-full mt-2 w-64 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] shadow-lg p-2 z-50 animate-fadeIn">
                 <Link
                   href="/audit"
                   className={`flex items-center gap-2.5 px-3 py-2 text-xs font-semibold transition-colors ${

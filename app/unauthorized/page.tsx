@@ -26,14 +26,17 @@ export default function UnauthorizedPage() {
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-primary)] text-[var(--text-primary)] px-4 py-12 font-sans">
-      <div className="max-w-md w-full border border-[var(--border-strong)] bg-[var(--bg-card)] p-6 sm:p-8 space-y-6 shadow-sm">
+      <div className="max-w-md w-full rounded-[6px] border border-dashed border-[var(--border-dashed)] bg-[var(--bg-card)] p-6 sm:p-8 space-y-6">
         {/* Header Logo */}
-        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
+        <div className="flex items-center justify-between border-b border-dashed border-[var(--border-dashed)] pb-4">
           <div className="flex items-center gap-2.5">
-            <MonolithLogo size={28} />
-            <span className="font-display font-black text-xl uppercase tracking-wide">Monolith</span>
+            <div className="w-7 h-7 rounded-[4px] bg-[#181817] flex items-center justify-center">
+              <MonolithLogo size={16} />
+            </div>
+            <span className="font-semibold text-base tracking-tight">Monolith</span>
           </div>
-          <span className="text-[10px] font-mono font-bold uppercase tracking-widest px-2 py-0.5 border border-[var(--accent)] text-[var(--accent)] bg-[var(--accent)]/10">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-semibold uppercase tracking-widest px-2 py-0.5 rounded-[3px] bg-[var(--bg-surface)] text-[var(--text-primary)]">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
             Unregistered
           </span>
         </div>
@@ -42,8 +45,8 @@ export default function UnauthorizedPage() {
         <div className="space-y-3">
           <div className="flex items-center gap-2 text-[var(--accent)]">
             <ShieldAlert className="w-5 h-5 shrink-0" />
-            <h1 className="font-display font-black text-lg sm:text-xl uppercase tracking-tight">
-              No Registered Apps Found
+            <h1 className="text-lg sm:text-xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
+              No registered apps found.
             </h1>
           </div>
           

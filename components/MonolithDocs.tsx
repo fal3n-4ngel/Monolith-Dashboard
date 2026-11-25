@@ -138,7 +138,7 @@ function CopyButton({
 
 function Eyebrow({ children }: { children: React.ReactNode }) {
   return (
-    <div className="inline-flex items-center gap-2 px-3 py-1 bg-[var(--bg-primary)] text-[11px] font-bold text-[var(--text-secondary)] border border-[var(--border-subtle)] uppercase tracking-wider">
+    <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[var(--bg-surface)] text-[10px] font-mono font-semibold text-[var(--text-primary)] uppercase tracking-[0.12em]">
       <span>{children}</span>
     </div>
   );
@@ -835,18 +835,18 @@ function DocSectionShell({
 
   return (
     <section id={section.id} className="scroll-mt-24">
-      <div className="bg-[var(--bg-card)] border border-[var(--border-subtle)] p-6 sm:p-8 space-y-8">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+      <div className="rounded-[6px] bg-[var(--bg-card)] border border-[var(--border-subtle)] p-6 sm:p-8 space-y-8">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-dashed border-[var(--border-dashed)] pb-5">
           <div className="space-y-2">
             <div className="flex items-center gap-2.5">
-              <span className="w-7 h-7 bg-[var(--text-primary)] text-[var(--bg-primary)] flex items-center justify-center shrink-0">
+              <span className="w-7 h-7 rounded-[4px] bg-[#181817] text-[#EFECE6] flex items-center justify-center shrink-0">
                 <Icon className="w-3.5 h-3.5" />
               </span>
               <Eyebrow>
                 {section.number} · {section.eyebrow}
               </Eyebrow>
             </div>
-            <h3 className="font-display font-black text-2xl sm:text-3xl uppercase text-[var(--text-primary)] tracking-tight leading-none">
+            <h3 className="text-2xl sm:text-3xl font-semibold text-[var(--text-primary)] tracking-[-0.025em] leading-tight">
               {section.title}
             </h3>
             <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-[560px] leading-relaxed">

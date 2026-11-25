@@ -10,32 +10,35 @@ export const metadata = {
 export default function TermsPage() {
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans">
-      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)]/90 backdrop-blur-md py-4 px-6 sm:px-8">
-        <div className="max-w-[900px] mx-auto flex items-center justify-between">
+      <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)]/92 backdrop-blur-md h-14 px-6 sm:px-8 flex items-center">
+        <div className="max-w-[900px] w-full mx-auto flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2.5">
-            <MonolithLogo size={24} />
-            <span className="font-bold text-sm tracking-tight text-[var(--text-primary)]">Monolith</span>
+            <div className="w-7 h-7 rounded-[4px] bg-[#181817] flex items-center justify-center">
+              <MonolithLogo size={16} />
+            </div>
+            <span className="font-semibold text-sm tracking-tight text-[var(--text-primary)]">Monolith</span>
           </Link>
-          <div className="flex items-center gap-5 text-xs text-[var(--text-secondary)] font-semibold">
+          <div className="flex items-center gap-5 text-[11px] font-mono uppercase tracking-[0.12em] text-[var(--text-secondary)] font-medium">
             <Link href="/" className="hover:text-[var(--text-primary)] transition-colors">Home</Link>
-            <Link href="/privacy" className="hover:text-[var(--text-primary)] transition-colors">Privacy Policy</Link>
+            <Link href="/privacy" className="hover:text-[var(--text-primary)] transition-colors">Privacy</Link>
           </div>
         </div>
       </header>
 
       <main className="max-w-[900px] mx-auto px-6 sm:px-8 py-14 space-y-10">
-        <div className="space-y-3 border-b border-[var(--border-subtle)] pb-8">
-          <span className="inline-flex items-center gap-2 px-3 py-1 bg-[var(--bg-card)] text-[11px] font-bold text-[var(--text-secondary)] border border-[var(--border-subtle)] uppercase tracking-wider font-mono">
+        <div className="space-y-3 border-b border-dashed border-[var(--border-dashed)] pb-8">
+          <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[var(--bg-surface)] text-[10px] font-semibold text-[var(--text-primary)] uppercase tracking-[0.14em] font-mono">
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
             Legal Agreement
           </span>
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--text-primary)]">
+          <h1 className="text-3xl sm:text-5xl font-semibold tracking-[-0.03em] text-[var(--text-primary)]">
             Terms of Service
           </h1>
           <p className="text-xs font-mono text-[var(--text-secondary)]">Last updated: August 11, 2026</p>
         </div>
 
-        <div className="space-y-8 text-sm text-[var(--text-secondary)] leading-relaxed font-sans">
-          <section className="space-y-2 border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6">
+        <div className="space-y-6 text-sm text-[var(--text-secondary)] leading-relaxed font-sans">
+          <section className="space-y-2 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] p-6">
             <h2 className="text-lg font-bold text-[var(--text-primary)]">1. Acceptance of Terms</h2>
             <p>
               By accessing or using <strong className="text-[var(--text-primary)]">Monolith</strong> (&quot;the Application&quot;), you agree to be bound by these Terms of Service. Monolith is a single-owner tool for OpenAPI/auth-based E2E testing of registered apps, and monitoring GitHub Actions activity and scheduled workflows.
