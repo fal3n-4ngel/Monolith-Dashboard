@@ -87,9 +87,11 @@ function DashboardButton({ size = "md" }: { size?: "sm" | "md" }) {
 function SmoothSpiralCanvas({
   className = "",
   showControls = true,
+  fillWide = false,
 }: {
   className?: string;
   showControls?: boolean;
+  fillWide?: boolean;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -164,10 +166,10 @@ function SmoothSpiralCanvas({
         }
       }
 
-      const scale = Math.min(w, h) / 620;
+      const scale = fillWide ? Math.max(w * 0.42, h) / 560 : Math.min(w, h) / 620;
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
-      ctx.font = `600 ${Math.max(8.5, Math.round(10.5 * Math.max(scale, 0.78)))}px "Geist Mono", ui-monospace, monospace`;
+      ctx.font = `600 ${Math.max(8.5, Math.round(10.5 * Math.min(Math.max(scale, 0.78), 1.35)))}px "Geist Mono", ui-monospace, monospace`;
 
       for (const ring of rings) {
         const radius = ring.r * Math.max(scale, 0.62);
@@ -210,7 +212,7 @@ function SmoothSpiralCanvas({
       ro.disconnect();
       window.cancelAnimationFrame(rafId);
     };
-  }, []);
+  }, [fillWide]);
 
   const setHold = (val: boolean) => {
     boostedRef.current = val;
@@ -693,25 +695,79 @@ function AsciiSphereCanvas() {
 }
 
 function PixelTransition({ invert = false }: { invert?: boolean }) {
-  const heights = [
-    18, 32, 14, 40, 24, 12, 46, 28, 20, 36, 16, 44, 22, 14, 34, 48, 26, 18, 38, 24, 16, 32, 22, 42,
-    18, 30, 14, 36, 24, 20, 42, 26,
-  ];
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const wrap = wrapRef.current;
+    if (!canvas || !wrap) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const draw = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      if (w === 0 || h === 0) return;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.width = `${w}px`;
+      canvas.style.height = `${h}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const bg = invert ? "#141413" : "#EFECE6";
+      const fg = invert ? "#EFECE6" : "#141413";
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      const cell = 6;
+      const cols = Math.ceil(w / cell);
+      const rows = Math.ceil(h / cell);
+      const glyphs = "01·:/";
+
+      ctx.font = `600 7px "Geist Mono", ui-monospace, monospace`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+
+      for (let c = 0; c < cols; c++) {
+        // Organic skyline wave using deterministic sine harmonics
+        const wave =
+          0.42 +
+          0.22 * Math.sin(c * 0.14) +
+          0.14 * Math.sin(c * 0.37 + 1.1) +
+          0.08 * Math.cos(c * 0.71);
+        const solidRow = Math.floor(rows * (1 - wave));
+
+        for (let r = 0; r < rows; r++) {
+          const hash = Math.abs(Math.sin(c * 12.9898 + r * 78.233) * 43758.5453) % 1;
+          if (r >= solidRow) {
+            // Solid region with tiny scattered cutouts
+            if (r === solidRow && hash < 0.25) continue;
+            if (r === solidRow + 1 && hash < 0.08) continue;
+            ctx.fillStyle = fg;
+            ctx.fillRect(c * cell, r * cell, cell, cell);
+          } else if (r >= solidRow - 3 && hash < 0.28 - (solidRow - r) * 0.07) {
+            ctx.fillStyle = fg;
+            if (hash < 0.09) {
+              ctx.fillText(glyphs[(c + r) % glyphs.length], c * cell + cell / 2, r * cell + cell / 2);
+            } else {
+              ctx.fillRect(c * cell, r * cell, cell - 1, cell - 1);
+            }
+          }
+        }
+      }
+    };
+
+    draw();
+    const ro = new ResizeObserver(draw);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, [invert]);
+
   return (
-    <div className={`relative w-full h-12 flex items-end overflow-hidden ${invert ? "bg-[#141413]" : "bg-[#EFECE6]"}`}>
-      <div className="w-full grid grid-cols-16 sm:grid-cols-32 items-end">
-        {heights.map((h, i) => (
-          <div key={i} className="relative flex flex-col items-center justify-end">
-            <div
-              className={`w-full ${invert ? "bg-[#EFECE6]" : "bg-[#141413]"}`}
-              style={{ height: `${h}px` }}
-            />
-            {i % 4 === 1 && (
-              <div className={`absolute -top-2 w-1.5 h-1.5 opacity-70 ${invert ? "bg-[#EFECE6]" : "bg-[#141413]"}`} />
-            )}
-          </div>
-        ))}
-      </div>
+    <div ref={wrapRef} className="relative w-full h-14 sm:h-16 overflow-hidden">
+      <canvas ref={canvasRef} className="block w-full h-full" />
     </div>
   );
 }
@@ -806,10 +862,10 @@ export function LandingPage() {
 
       {/* ─── DARK SPIRAL CTA + SKYLINE DISSOLVE ─── */}
       <section className="relative bg-[#141413] overflow-hidden border-t border-[#242422]">
-        <div className="relative h-[340px] sm:h-[400px] flex items-center justify-center">
-          <SmoothSpiralCanvas showControls={false} />
+        <div className="relative h-[420px] sm:h-[500px] flex items-center justify-center">
+          <SmoothSpiralCanvas showControls={false} fillWide />
 
-          <div className="absolute z-10 w-[220px] h-[220px] sm:w-[270px] sm:h-[270px] rounded-full bg-[#EFECE6] text-[#181817] flex flex-col items-center justify-center text-center p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
+          <div className="absolute z-10 w-[230px] h-[230px] sm:w-[270px] sm:h-[270px] rounded-full bg-[#EFECE6] text-[#181817] flex flex-col items-center justify-center text-center p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
             <h2 className="text-xl sm:text-[26px] font-medium tracking-[-0.025em] leading-[1.15] mb-5">
               Every app.
               <br />
