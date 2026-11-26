@@ -343,21 +343,22 @@ function HeroToDatasetSequence() {
 
   useEffect(() => {
     let rafId = 0;
+    let targetProgress = 0;
+    let currentProgress = -1;
 
-    const update = () => {
-      rafId = 0;
-      if (window.innerWidth < 1024) return;
+    const computeTarget = () => {
+      if (window.innerWidth < 1024) return 0;
       const track = trackRef.current;
-      if (!track) return;
-
+      if (!track) return 0;
       const rect = track.getBoundingClientRect();
       const total = track.offsetHeight - window.innerHeight;
-      if (total <= 0) return;
+      if (total <= 0) return 0;
+      return Math.min(Math.max(-rect.top / total, 0), 1);
+    };
 
-      const progress = Math.min(Math.max(-rect.top / total, 0), 1);
-
-      // Stage 1 (0.00 -> 0.25): Spiral expands from 50% to 100% full screen; hero left fades out
-      const expandT = Math.min(progress / 0.25, 1);
+    const applyProgress = (progress: number) => {
+      // Stage 1 (0.00 -> 0.28): Spiral expands from 50% to 100% full screen; hero left fades out
+      const expandT = Math.min(progress / 0.28, 1);
       const easeExpand =
         expandT < 0.5 ? 4 * expandT * expandT * expandT : 1 - Math.pow(-2 * expandT + 2, 3) / 2;
 
@@ -370,8 +371,8 @@ function HeroToDatasetSequence() {
         spiralWrapRef.current.style.width = `${50 + easeExpand * 50}%`;
       }
 
-      // Stage 2 (0.25 -> 0.54): Only AFTER spiral fills 100%, pure alabaster circle opens & zooms to full screen
-      const portalT = Math.min(Math.max((progress - 0.25) / 0.29, 0), 1);
+      // Stage 2 (0.28 -> 0.58): Only AFTER spiral fills 100%, pure alabaster circle opens & zooms to full screen
+      const portalT = Math.min(Math.max((progress - 0.28) / 0.3, 0), 1);
       const easePortal =
         portalT < 0.5 ? 4 * portalT * portalT * portalT : 1 - Math.pow(-2 * portalT + 2, 3) / 2;
 
@@ -381,13 +382,12 @@ function HeroToDatasetSequence() {
       }
 
       if (portalContentRef.current) {
-        // Pure solid alabaster circle while small; content fades in once circle is > 38% open
         const contentAlpha = Math.min(Math.max((portalT - 0.38) / 0.32, 0), 1);
         portalContentRef.current.style.opacity = String(contentAlpha);
       }
 
-      // Stage 3 (0.54 -> 0.92): Receipt rows reveal smoothly inside the alabaster page
-      const receiptT = Math.min(Math.max((progress - 0.54) / 0.38, 0), 1);
+      // Stage 3 (0.58 -> 0.94): Receipt rows reveal smoothly inside the alabaster page
+      const receiptT = Math.min(Math.max((progress - 0.58) / 0.36, 0), 1);
       const visibleRows = Math.min(
         LEDGER_ROWS.length,
         Math.max(1, Math.floor(1 + receiptT * LEDGER_ROWS.length))
@@ -414,11 +414,34 @@ function HeroToDatasetSequence() {
       }
     };
 
-    const onScroll = () => {
-      if (!rafId) rafId = window.requestAnimationFrame(update);
+    const tick = () => {
+      rafId = 0;
+      if (window.innerWidth < 1024) return;
+      if (currentProgress < 0) {
+        currentProgress = targetProgress;
+      } else {
+        currentProgress += (targetProgress - currentProgress) * 0.1;
+      }
+
+      applyProgress(currentProgress);
+
+      if (Math.abs(targetProgress - currentProgress) > 0.0008) {
+        rafId = window.requestAnimationFrame(tick);
+      } else {
+        currentProgress = targetProgress;
+        applyProgress(currentProgress);
+      }
     };
 
-    update();
+    const onScroll = () => {
+      targetProgress = computeTarget();
+      if (!rafId) rafId = window.requestAnimationFrame(tick);
+    };
+
+    targetProgress = computeTarget();
+    currentProgress = targetProgress;
+    applyProgress(currentProgress);
+
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll, { passive: true });
 
@@ -489,8 +512,8 @@ function HeroToDatasetSequence() {
       </div>
 
       {/* Desktop Portal Choreography (lg+) */}
-      <section id="overview" ref={trackRef} className="hidden lg:block relative h-[240vh] bg-[#EFECE6]">
-        <div id="dataset-anchor" className="absolute top-[56%] left-0 w-px h-px pointer-events-none" />
+      <section id="overview" ref={trackRef} className="hidden lg:block relative h-[320vh] bg-[#EFECE6]">
+        <div id="dataset-anchor" className="absolute top-[60%] left-0 w-px h-px pointer-events-none" />
         <div className="sticky top-14 h-[calc(100dvh-56px)] w-full overflow-hidden">
           {/* Layer 1: Hero Left Editorial */}
           <div
