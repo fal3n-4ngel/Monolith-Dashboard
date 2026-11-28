@@ -16,7 +16,7 @@ This guide provides step-by-step technical instructions for connecting a new app
 ## Step 1: Submit Integration Ticket (GitHub Issue)
 To maintain fail-closed schema security, Monolith validates every incoming `sourceApp` and `eventType` against server enums (`SourceApp.java` and `DomainEventType.java`).
 
-1. Open an **[App Integration Request](https://github.com/fal3n-4ngel/monolith-dashboard/issues/new?template=app_integration_request.yml)** issue — it auto-populates onto the project board, no separate board access needed.
+1. Open an **[App Integration Request](https://github.com/fal3n-4ngel/Monolith/issues/new?template=app-integration.yml)** issue — it auto-populates onto the project board, no separate board access needed.
 2. Provide your integration parameters:
    - **`sourceApp`**: Unique application identifier (e.g., `"my-task-app"`).
    - **`Domain`**: Target domain group (e.g., `"tasks"`, `"finance"`, `"media"`).
