@@ -37,9 +37,9 @@ function extractMetadataFromBody(body?: string | null, title?: string | null) {
     if (generalEmailMatch) email = generalEmailMatch[1];
   }
 
-  // Extract sourceApp identifier from template section
+  // Extract sourceApp / App ID from template section
   let sourceApp: string | null = null;
-  const appSectionMatch = text.match(/###\s*sourceApp identifier[^\n]*\n+([^\n#\r]+)/i);
+  const appSectionMatch = text.match(/###\s*(?:sourceApp identifier|App ID)[^\n]*\n+([^\n#\r]+)/i);
   if (appSectionMatch && appSectionMatch[1]?.trim()) {
     sourceApp = appSectionMatch[1].trim();
   }
@@ -56,26 +56,27 @@ export function AppIntegrationTicketsWidget() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const newTicketUrl = "https://github.com/fal3n-4ngel/monolith-dashboard/issues/new?template=app_integration_request.yml";
+  const newTicketUrl = "https://github.com/fal3n-4ngel/Monolith/issues/new?template=app-integration.yml";
 
   const fetchTickets = async () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("https://api.github.com/repos/fal3n-4ngel/monolith-dashboard/issues?state=all&per_page=50");
+      const res = await fetch("https://api.github.com/repos/fal3n-4ngel/Monolith/issues?labels=app-integration&state=all&per_page=50");
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = (await res.json()) as GithubIssue[];
 
-      // Strictly filter real GitHub issues (ignore bot PRs, dependabot bumps)
+      // Strictly filter real GitHub issues (ignore PRs, bot PRs, dependabot bumps)
       const realIssues = (Array.isArray(data) ? data : [])
         .filter((issue) => {
+          const isPr = "pull_request" in issue;
           const isBot = issue.user?.login?.includes("[bot]") || issue.user?.type === "Bot";
           const titleLower = issue.title.toLowerCase();
           const isDependabotPr =
             titleLower.startsWith("chore(deps") ||
             titleLower.includes("bump ") ||
             titleLower.includes("dependabot");
-          return !isBot && !isDependabotPr;
+          return !isPr && !isBot && !isDependabotPr;
         })
         .map((issue) => {
           const { email, sourceApp } = extractMetadataFromBody(issue.body, issue.title);

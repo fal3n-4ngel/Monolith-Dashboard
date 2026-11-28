@@ -8,7 +8,7 @@ import { AppIntegrationTicketsWidget } from "@/components/AppIntegrationTicketsW
 import { ArrowRight, LogOut, FileText, PlusCircle, ShieldAlert } from "lucide-react";
 
 const GITHUB_APP_INTEGRATION_URL =
-  "https://github.com/fal3n-4ngel/monolith-dashboard/issues/new?template=app_integration_request.yml";
+  "https://github.com/fal3n-4ngel/Monolith/issues/new?template=app-integration.yml";
 
 export default function UnauthorizedPage() {
   const { data: session } = useSession();
