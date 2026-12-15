@@ -1,5 +1,6 @@
 import { auth } from "@/lib/nextauth";
 import { clientForEmail } from "@/lib/dashboard-clients";
+import { decryptAuditLogResponse } from "@/lib/audit-decrypt";
 
 const MONOLITH_API_URL = (
   process.env.MONOLITH_API_URL ||
@@ -53,7 +54,14 @@ export async function GET(req: Request): Promise<Response> {
     return Response.json({ error: "upstream_unreachable", message: "Could not reach monolith-api" }, { status: 502 });
   }
 
-  const body = await res.text();
+  let body = await res.text();
+  if (res.ok) {
+    try {
+      body = JSON.stringify(decryptAuditLogResponse(JSON.parse(body)));
+    } catch {
+      // Leave upstream body untouched if non-JSON
+    }
+  }
   const headers = new Headers();
   headers.set("Content-Type", res.headers.get("Content-Type") ?? "application/json");
 

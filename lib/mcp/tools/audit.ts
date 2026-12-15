@@ -3,6 +3,7 @@ import { z } from "zod";
 import { after } from "next/server";
 import { withToolErrors } from "@/lib/mcp/format";
 import { postback } from "@/lib/postback";
+import { decryptAuditLogResponse } from "@/lib/audit-decrypt";
 import { clientForEmail } from "@/lib/dashboard-clients";
 
 const MONOLITH_API_URL =
@@ -94,7 +95,7 @@ export function registerAuditTools(server: McpServer) {
         throw new Error(`Monolith API returned HTTP ${res.status}: ${text}`);
       }
 
-      return await res.json();
+      return decryptAuditLogResponse(await res.json());
     })
   );
 
@@ -139,7 +140,7 @@ export function registerAuditTools(server: McpServer) {
         throw new Error(`Monolith API returned HTTP ${res.status}: ${text}`);
       }
 
-      return await res.json();
+      return decryptAuditLogResponse(await res.json());
     })
   );
 
