@@ -899,7 +899,10 @@ export function LandingPage() {
           <SmoothSpiralCanvas showControls={false} fillWide />
 
           <div className="absolute z-10 w-[230px] h-[230px] sm:w-[270px] sm:h-[270px] rounded-full bg-[#EFECE6] text-[#181817] flex flex-col items-center justify-center text-center p-6 shadow-[0_20px_60px_rgba(0,0,0,0.45)]">
-            <h2 className="text-xl sm:text-[26px] font-medium tracking-[-0.025em] leading-[1.15] mb-5">
+            <div className="mb-3">
+              <MonolithLogo size={28} slabColor="#181817" />
+            </div>
+            <h2 className="text-xl sm:text-[26px] font-medium tracking-[-0.025em] leading-[1.15] mb-4">
               Every app.
               <br />
               One dataset.
