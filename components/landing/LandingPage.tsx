@@ -88,10 +88,12 @@ function SmoothSpiralCanvas({
   className = "",
   showControls = true,
   fillWide = false,
+  logoRef,
 }: {
   className?: string;
   showControls?: boolean;
   fillWide?: boolean;
+  logoRef?: React.RefObject<HTMLDivElement | null>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -229,7 +231,11 @@ function SmoothSpiralCanvas({
 
       {showControls && (
         <>
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+          <div
+            ref={logoRef}
+            style={{ transformOrigin: "44% 46%" }}
+            className="absolute inset-0 flex items-center justify-center pointer-events-none will-change-transform"
+          >
             <MonolithLogo size={64} />
           </div>
 
@@ -334,6 +340,7 @@ function HeroToDatasetSequence() {
   const trackRef = useRef<HTMLDivElement>(null);
   const heroLeftRef = useRef<HTMLDivElement>(null);
   const spiralWrapRef = useRef<HTMLDivElement>(null);
+  const centerLogoRef = useRef<HTMLDivElement>(null);
   const portalMaskRef = useRef<HTMLDivElement>(null);
   const portalContentRef = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLDivElement>(null);
@@ -371,18 +378,22 @@ function HeroToDatasetSequence() {
         spiralWrapRef.current.style.width = `${50 + easeExpand * 50}%`;
       }
 
-      // Stage 2 (0.24 -> 0.50): Alabaster circle opens & zooms to full screen
-      const portalT = Math.min(Math.max((progress - 0.24) / 0.26, 0), 1);
-      const easePortal =
-        portalT < 0.5 ? 4 * portalT * portalT * portalT : 1 - Math.pow(-2 * portalT + 2, 3) / 2;
+      // Stage 2 (0.24 -> 0.56): Center Monolith logo zooms up to cover the screen in #EFECE6
+      const portalT = Math.min(Math.max((progress - 0.24) / 0.32, 0), 1);
+      const logoScale = 1 + Math.pow(portalT, 2.3) * 90;
+
+      if (centerLogoRef.current) {
+        centerLogoRef.current.style.transform = `scale(${logoScale})`;
+      }
 
       if (portalMaskRef.current) {
-        portalMaskRef.current.style.clipPath = `circle(${easePortal * 140}% at 50% 50%)`;
-        portalMaskRef.current.style.pointerEvents = portalT > 0.65 ? "auto" : "none";
+        const maskAlpha = Math.min(Math.max((portalT - 0.6) / 0.25, 0), 1);
+        portalMaskRef.current.style.opacity = String(maskAlpha);
+        portalMaskRef.current.style.pointerEvents = portalT > 0.7 ? "auto" : "none";
       }
 
       if (portalContentRef.current) {
-        const contentAlpha = Math.min(Math.max((portalT - 0.15) / 0.35, 0), 1);
+        const contentAlpha = Math.min(Math.max((portalT - 0.62) / 0.28, 0), 1);
         portalContentRef.current.style.opacity = String(contentAlpha);
       }
 
@@ -569,15 +580,15 @@ function HeroToDatasetSequence() {
             ref={spiralWrapRef}
             className="absolute top-0 right-0 h-full w-1/2 z-20 will-change-[width]"
           >
-            <SmoothSpiralCanvas />
+            <SmoothSpiralCanvas logoRef={centerLogoRef} />
           </div>
 
-          {/* Layer 3: Expanding Alabaster Portal Circle -> Unified Dataset */}
+          {/* Layer 3: Alabaster Unified Dataset revealed once the Monolith logo fills the screen */}
           <div
             id="dataset"
             ref={portalMaskRef}
-            style={{ clipPath: "circle(0% at 50% 50%)" }}
-            className="absolute inset-0 z-30 bg-[#EFECE6] flex items-center will-change-[clip-path]"
+            style={{ opacity: 0, pointerEvents: "none" }}
+            className="absolute inset-0 z-30 bg-[#EFECE6] flex items-center will-change-[opacity]"
           >
             <div
               ref={portalContentRef}
