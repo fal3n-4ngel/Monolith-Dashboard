@@ -61,7 +61,7 @@ const CAPABILITIES = [
 function DashboardButton({ size = "md" }: { size?: "sm" | "md" }) {
   const { status } = useSession();
   const authed = status === "authenticated";
-  const label = authed ? "Open Dashboard" : "Login";
+  const label = authed ? "Open Dashboard" : "Get Started";
 
   const sizeCls = size === "sm" ? "px-3 py-1.5 text-[10px]" : "px-4 py-2.5 text-[11px]";
   const cls = `inline-flex items-center gap-2 rounded-[4px] bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] font-mono font-semibold uppercase tracking-wider transition-colors cursor-pointer ${sizeCls}`;
@@ -194,12 +194,7 @@ function SmoothSpiralCanvas({
       }
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
-      ctx.fillStyle = "#F26522";
-      ctx.fill();
-
-      ctx.beginPath();
-      ctx.arc(cx, cy, 20, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 28, 0, Math.PI * 2);
       ctx.strokeStyle = "rgba(239, 236, 230, 0.25)";
       ctx.setLineDash([2, 3]);
       ctx.stroke();
@@ -234,6 +229,10 @@ function SmoothSpiralCanvas({
 
       {showControls && (
         <>
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <MonolithLogo size={34} />
+          </div>
+
           <div className="absolute top-4 right-4 sm:top-6 sm:right-6 px-2.5 py-1 rounded-[4px] bg-[#1F1F1D]/90 border border-[#333330] font-mono text-[9px] uppercase tracking-[0.16em] text-[#A8A59E] flex items-center gap-2 pointer-events-none">
             <span className="w-1.5 h-1.5 rounded-full bg-[#F26522] animate-pulse" />
             <span>EVENTS.ALL_EVENTS</span>
