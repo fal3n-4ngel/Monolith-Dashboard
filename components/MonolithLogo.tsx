@@ -1,6 +1,12 @@
 import React from "react";
 
-export function MonolithLogo({ size = 32 }: { size?: number }) {
+export function MonolithLogo({
+  size = 32,
+  slabColor = "#EFECE6",
+}: {
+  size?: number;
+  slabColor?: string;
+}) {
   return (
     <div
       className="relative flex items-center justify-center shrink-0 group cursor-pointer transition-all duration-300"
@@ -17,7 +23,7 @@ export function MonolithLogo({ size = 32 }: { size?: number }) {
         {/* Slanted Monolith Slab */}
         <path
           d="M15 11.5C15 9.2 17.2 7.8 19.3 8.5L46.7 17.3C48.1 17.8 49 19.1 49 20.6V52.5C49 54.4 47.4 56 45.5 56H18.5C16.6 56 15 54.4 15 52.5V11.5Z"
-          fill="#181817"
+          fill={slabColor}
         />
         {/* Signal Orange Datum Bar */}
         <rect x="26.5" y="40.5" width="22.5" height="8" fill="#F26522" />
