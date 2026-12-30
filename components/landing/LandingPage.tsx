@@ -231,12 +231,10 @@ function SmoothSpiralCanvas({
 
       {showControls && (
         <>
-          <div
-            ref={logoRef}
-            style={{ transformOrigin: "44% 46%" }}
-            className="absolute inset-0 flex items-center justify-center pointer-events-none will-change-transform"
-          >
-            <MonolithLogo size={64} />
+          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+            <div ref={logoRef} className="will-change-transform">
+              <MonolithLogo size={64} />
+            </div>
           </div>
 
           <div className="absolute top-4 right-4 sm:top-6 sm:right-6 px-2.5 py-1 rounded-[4px] bg-[#1F1F1D]/90 border border-[#333330] font-mono text-[9px] uppercase tracking-[0.16em] text-[#A8A59E] flex items-center gap-2 pointer-events-none">
