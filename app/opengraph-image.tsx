@@ -61,11 +61,13 @@ export default function OpengraphImage() {
           <div style={{ display: "flex", position: "absolute", bottom: -13, right: -11, fontSize: 26, color: "#6B6960" }}>+</div>
 
           {/* obelisk mark */}
-          <div style={{ display: "flex", position: "relative", width: 76, height: 128 }}>
-            <div style={{ display: "flex", width: 38, height: 128, background: "#F5F1E7", border: "3px solid #171717", borderRight: "none" }} />
-            <div style={{ display: "flex", width: 38, height: 128, background: "#E4E0D2", border: "3px solid #171717", borderLeft: "none" }} />
-            <div style={{ display: "flex", position: "absolute", left: 35, top: 0, width: 6, height: 128, background: "#FF5C38" }} />
-          </div>
+          <svg width="112" height="112" viewBox="0 0 64 64" fill="none">
+            <path
+              d="M15 11.5C15 9.2 17.2 7.8 19.3 8.5L46.7 17.3C48.1 17.8 49 19.1 49 20.6V52.5C49 54.4 47.4 56 45.5 56H18.5C16.6 56 15 54.4 15 52.5V11.5Z"
+              fill="#171717"
+            />
+            <rect x="26.5" y="40.5" width="22.5" height="8" fill="#F26522" />
+          </svg>
 
           <div
             style={{

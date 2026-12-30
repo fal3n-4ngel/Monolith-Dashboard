@@ -14,39 +14,13 @@ export function MonolithLogo({ size = 32 }: { size?: number }) {
         xmlns="http://www.w3.org/2000/svg"
         className="transform group-hover:scale-105 transition-transform duration-300"
       >
-        {/* Monolith Obelisk 3D Faceted Slab */}
-        
-        {/* Left Facet (Darker Shade) */}
-        <polygon
-          points="32,6 18,16 18,52 32,58"
-          fill="#18181B"
+        {/* Slanted Monolith Slab */}
+        <path
+          d="M15 11.5C15 9.2 17.2 7.8 19.3 8.5L46.7 17.3C48.1 17.8 49 19.1 49 20.6V52.5C49 54.4 47.4 56 45.5 56H18.5C16.6 56 15 54.4 15 52.5V11.5Z"
+          fill="#181817"
         />
-
-        {/* Right Facet (Lighter Shadow/Highlight) */}
-        <polygon
-          points="32,6 46,16 46,52 32,58"
-          fill="#27272A"
-        />
-
-        {/* Top Apex Highlight Edge */}
-        <polygon
-          points="32,6 18,16 32,20 46,16"
-          fill="#3F3F46"
-        />
-
-        {/* Glowing Orange Center Seam / Laser Core */}
-        <line
-          x1="32"
-          y1="6"
-          x2="32"
-          y2="58"
-          stroke="#FF5C38"
-          strokeWidth="2.5"
-          strokeLinecap="round"
-        />
-
-        {/* Subtle Top Glow Pulse Dot */}
-        <circle cx="32" cy="6" r="3" fill="#FF5C38" />
+        {/* Signal Orange Datum Bar */}
+        <rect x="26.5" y="40.5" width="22.5" height="8" fill="#F26522" />
       </svg>
     </div>
   );
