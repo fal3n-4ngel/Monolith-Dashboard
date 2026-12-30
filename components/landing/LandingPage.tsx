@@ -377,11 +377,11 @@ function HeroToDatasetSequence() {
         portalT < 0.5 ? 4 * portalT * portalT * portalT : 1 - Math.pow(-2 * portalT + 2, 3) / 2;
 
       if (portalMaskRef.current) {
-        const w = easePortal * 60;
-        const hTop = easePortal * 85;
-        const hRight = easePortal * 65;
-        const hBot = easePortal * 65;
-        portalMaskRef.current.style.clipPath = `polygon(${50 - w}% ${50 - hTop}%, ${50 + w}% ${50 - hRight}%, ${50 + w}% ${50 + hBot}%, ${50 - w}% ${50 + hBot}%)`;
+        const w = easePortal * 55;
+        const hTop = easePortal * 95;
+        const hRight = easePortal * 68;
+        const hBot = easePortal * 80;
+        portalMaskRef.current.style.clipPath = `polygon(calc(50% - ${w}vmax) calc(50% - ${hTop}vmax), calc(50% + ${w}vmax) calc(50% - ${hRight}vmax), calc(50% + ${w}vmax) calc(50% + ${hBot}vmax), calc(50% - ${w}vmax) calc(50% + ${hBot}vmax))`;
         portalMaskRef.current.style.pointerEvents = portalT > 0.65 ? "auto" : "none";
       }
 
