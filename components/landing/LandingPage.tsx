@@ -194,7 +194,7 @@ function SmoothSpiralCanvas({
       }
 
       ctx.beginPath();
-      ctx.arc(cx, cy, 28, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 46 * Math.max(scale, 0.72), 0, Math.PI * 2);
       ctx.strokeStyle = "rgba(239, 236, 230, 0.25)";
       ctx.setLineDash([2, 3]);
       ctx.stroke();
@@ -230,7 +230,7 @@ function SmoothSpiralCanvas({
       {showControls && (
         <>
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <MonolithLogo size={34} />
+            <MonolithLogo size={64} />
           </div>
 
           <div className="absolute top-4 right-4 sm:top-6 sm:right-6 px-2.5 py-1 rounded-[4px] bg-[#1F1F1D]/90 border border-[#333330] font-mono text-[9px] uppercase tracking-[0.16em] text-[#A8A59E] flex items-center gap-2 pointer-events-none">
@@ -362,7 +362,8 @@ function HeroToDatasetSequence() {
         expandT < 0.5 ? 4 * expandT * expandT * expandT : 1 - Math.pow(-2 * expandT + 2, 3) / 2;
 
       if (heroLeftRef.current) {
-        heroLeftRef.current.style.opacity = String(Math.max(0, 1 - expandT * 1.6));
+        const leftAlpha = Math.max(0, 1 - Math.max(0, (expandT - 0.25) / 0.75));
+        heroLeftRef.current.style.opacity = String(leftAlpha);
         heroLeftRef.current.style.transform = `translate3d(${-easeExpand * 48}px, 0, 0)`;
       }
 
@@ -370,18 +371,18 @@ function HeroToDatasetSequence() {
         spiralWrapRef.current.style.width = `${50 + easeExpand * 50}%`;
       }
 
-      // Stage 2 (0.28 -> 0.58): Only AFTER spiral fills 100%, pure alabaster circle opens & zooms to full screen
-      const portalT = Math.min(Math.max((progress - 0.28) / 0.3, 0), 1);
+      // Stage 2 (0.24 -> 0.50): Alabaster circle opens & zooms to full screen
+      const portalT = Math.min(Math.max((progress - 0.24) / 0.26, 0), 1);
       const easePortal =
         portalT < 0.5 ? 4 * portalT * portalT * portalT : 1 - Math.pow(-2 * portalT + 2, 3) / 2;
 
       if (portalMaskRef.current) {
         portalMaskRef.current.style.clipPath = `circle(${easePortal * 140}% at 50% 50%)`;
-        portalMaskRef.current.style.pointerEvents = portalT > 0.7 ? "auto" : "none";
+        portalMaskRef.current.style.pointerEvents = portalT > 0.65 ? "auto" : "none";
       }
 
       if (portalContentRef.current) {
-        const contentAlpha = Math.min(Math.max((portalT - 0.38) / 0.32, 0), 1);
+        const contentAlpha = Math.min(Math.max((portalT - 0.15) / 0.35, 0), 1);
         portalContentRef.current.style.opacity = String(contentAlpha);
       }
 
