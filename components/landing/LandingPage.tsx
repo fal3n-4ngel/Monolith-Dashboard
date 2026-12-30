@@ -88,12 +88,10 @@ function SmoothSpiralCanvas({
   className = "",
   showControls = true,
   fillWide = false,
-  logoRef,
 }: {
   className?: string;
   showControls?: boolean;
   fillWide?: boolean;
-  logoRef?: React.RefObject<HTMLDivElement | null>;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -232,9 +230,7 @@ function SmoothSpiralCanvas({
       {showControls && (
         <>
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div ref={logoRef} className="will-change-transform">
-              <MonolithLogo size={64} />
-            </div>
+            <MonolithLogo size={64} />
           </div>
 
           <div className="absolute top-4 right-4 sm:top-6 sm:right-6 px-2.5 py-1 rounded-[4px] bg-[#1F1F1D]/90 border border-[#333330] font-mono text-[9px] uppercase tracking-[0.16em] text-[#A8A59E] flex items-center gap-2 pointer-events-none">
@@ -338,7 +334,6 @@ function HeroToDatasetSequence() {
   const trackRef = useRef<HTMLDivElement>(null);
   const heroLeftRef = useRef<HTMLDivElement>(null);
   const spiralWrapRef = useRef<HTMLDivElement>(null);
-  const centerLogoRef = useRef<HTMLDivElement>(null);
   const portalMaskRef = useRef<HTMLDivElement>(null);
   const portalContentRef = useRef<HTMLDivElement>(null);
   const counterRef = useRef<HTMLDivElement>(null);
@@ -376,22 +371,22 @@ function HeroToDatasetSequence() {
         spiralWrapRef.current.style.width = `${50 + easeExpand * 50}%`;
       }
 
-      // Stage 2 (0.24 -> 0.56): Center Monolith logo zooms up to cover the screen in #EFECE6
-      const portalT = Math.min(Math.max((progress - 0.24) / 0.32, 0), 1);
-      const logoScale = 1 + Math.pow(portalT, 2.3) * 90;
-
-      if (centerLogoRef.current) {
-        centerLogoRef.current.style.transform = `scale(${logoScale})`;
-      }
+      // Stage 2 (0.24 -> 0.54): Crisp slanted-monolith polygon expands from center to fill screen
+      const portalT = Math.min(Math.max((progress - 0.24) / 0.3, 0), 1);
+      const easePortal =
+        portalT < 0.5 ? 4 * portalT * portalT * portalT : 1 - Math.pow(-2 * portalT + 2, 3) / 2;
 
       if (portalMaskRef.current) {
-        const maskAlpha = Math.min(Math.max((portalT - 0.6) / 0.25, 0), 1);
-        portalMaskRef.current.style.opacity = String(maskAlpha);
-        portalMaskRef.current.style.pointerEvents = portalT > 0.7 ? "auto" : "none";
+        const w = easePortal * 60;
+        const hTop = easePortal * 85;
+        const hRight = easePortal * 65;
+        const hBot = easePortal * 65;
+        portalMaskRef.current.style.clipPath = `polygon(${50 - w}% ${50 - hTop}%, ${50 + w}% ${50 - hRight}%, ${50 + w}% ${50 + hBot}%, ${50 - w}% ${50 + hBot}%)`;
+        portalMaskRef.current.style.pointerEvents = portalT > 0.65 ? "auto" : "none";
       }
 
       if (portalContentRef.current) {
-        const contentAlpha = Math.min(Math.max((portalT - 0.62) / 0.28, 0), 1);
+        const contentAlpha = Math.min(Math.max((portalT - 0.32) / 0.32, 0), 1);
         portalContentRef.current.style.opacity = String(contentAlpha);
       }
 
@@ -578,15 +573,15 @@ function HeroToDatasetSequence() {
             ref={spiralWrapRef}
             className="absolute top-0 right-0 h-full w-1/2 z-20 will-change-[width]"
           >
-            <SmoothSpiralCanvas logoRef={centerLogoRef} />
+            <SmoothSpiralCanvas />
           </div>
 
-          {/* Layer 3: Alabaster Unified Dataset revealed once the Monolith logo fills the screen */}
+          {/* Layer 3: Expanding Slanted-Monolith Polygon Portal -> Unified Dataset */}
           <div
             id="dataset"
             ref={portalMaskRef}
-            style={{ opacity: 0, pointerEvents: "none" }}
-            className="absolute inset-0 z-30 bg-[#EFECE6] flex items-center will-change-[opacity]"
+            style={{ clipPath: "polygon(50% 50%, 50% 50%, 50% 50%, 50% 50%)", pointerEvents: "none" }}
+            className="absolute inset-0 z-30 bg-[#EFECE6] flex items-center will-change-[clip-path]"
           >
             <div
               ref={portalContentRef}
