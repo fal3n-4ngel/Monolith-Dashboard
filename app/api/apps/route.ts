@@ -44,12 +44,9 @@ export async function GET(): Promise<Response> {
   if (!current) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   const admin = isAdmin(current.role, current.scope);
-  if (!admin) {
-    return Response.json({ error: "forbidden", message: "Admin access required" }, { status: 403 });
-  }
-  const bearer = current.key || ownerKey();
+  const bearer = ownerKey();
 
-  const [appsRes, usersRes, encRes] = admin && bearer
+  const [appsRes, usersRes, encRes] = bearer
     ? await Promise.all([
         apiJson<{
           apps?: Array<{
@@ -59,22 +56,26 @@ export async function GET(): Promise<Response> {
             activeKeys?: Array<{ keyId: string; prefix: string; createdAt: string }>;
           }>;
         }>("/api/v1/admin/apps", bearer),
-        apiJson<{
-          users?: Array<{ email: string; scope: string; role: string }>;
-        }>("/api/v1/admin/users", bearer),
-        apiJson<{
-          encryption?: Record<
-            string,
-            {
-              hkdfSalt?: string;
-              hkdfInfo?: string;
-              wrappedKeys?: Array<{ id: string; label: string; createdAt: string }>;
-            }
-          >;
-        }>("/api/v1/admin/apps/encryption", bearer),
+        admin
+          ? apiJson<{
+              users?: Array<{ email: string; scope: string; role: string }>;
+            }>("/api/v1/admin/users", bearer)
+          : Promise.resolve({ ok: false, status: 403, data: null }),
+        admin
+          ? apiJson<{
+              encryption?: Record<
+                string,
+                {
+                  hkdfSalt?: string;
+                  hkdfInfo?: string;
+                  wrappedKeys?: Array<{ id: string; label: string; createdAt: string }>;
+                }
+              >;
+            }>("/api/v1/admin/apps/encryption", bearer)
+          : Promise.resolve({ ok: false, status: 403, data: null }),
       ])
     : [
-        { ok: false, status: 403, data: null },
+        { ok: false, status: 500, data: null },
         { ok: false, status: 403, data: null },
         { ok: false, status: 403, data: null },
       ];
@@ -85,45 +86,60 @@ export async function GET(): Promise<Response> {
     { id: "chayakudikanpooyalo", name: "chayakudikanpooyalo" },
   ];
 
-  const encByApp = encRes.data?.encryption ?? {};
+  const encByApp = admin ? encRes.data?.encryption ?? {} : {};
   const sourceApps = appsRes.ok && Array.isArray(appsRes.data?.apps) ? appsRes.data.apps : DEFAULT_APPS;
-  const apps = sourceApps.map((a) => {
+  const visibleSourceApps =
+    admin || current.scope === "all"
+      ? sourceApps
+      : sourceApps.filter((a) => a.id.toLowerCase() === current.scope.toLowerCase());
+
+  const apps = visibleSourceApps.map((a) => {
     const enc = encByApp[a.id.toLowerCase()];
     return {
       id: a.id,
       name: a.id,
       events: "events" in a ? a.events : undefined,
       hasReadback: "hasReadback" in a ? a.hasReadback : undefined,
-      activeKeys: "activeKeys" in a ? a.activeKeys : undefined,
-      encryption: enc
-        ? {
-            hkdfSalt: enc.hkdfSalt,
-            hkdfInfo: enc.hkdfInfo,
-            keys: (enc.wrappedKeys ?? []).map((wk) => ({
-              id: wk.id,
-              label: wk.label,
-              createdAt: wk.createdAt,
-            })),
-          }
-        : undefined,
+      activeKeys: admin && "activeKeys" in a ? a.activeKeys : undefined,
+      encryption:
+        admin && enc
+          ? {
+              hkdfSalt: enc.hkdfSalt,
+              hkdfInfo: enc.hkdfInfo,
+              keys: (enc.wrappedKeys ?? []).map((wk) => ({
+                id: wk.id,
+                label: wk.label,
+                createdAt: wk.createdAt,
+              })),
+            }
+          : undefined,
     };
   });
 
-  // Merge Firestore users with env-var owner/static overrides
+  // Merge Firestore users with env-var owner/static overrides (admins see all; others see only themselves)
+  const selfEmail = (session?.user?.email ?? "").trim().toLowerCase();
   const userMap = new Map<string, { email: string; scope: string; role: WorkspaceRole }>();
-  for (const [email, c] of Object.entries(listEnvClients())) {
-    userMap.set(email, {
-      email,
-      scope: c.scope,
-      role: normalizeRole(c.role, c.scope === "all" ? "admin" : "viewer"),
-    });
-  }
-  for (const u of usersRes.data?.users ?? []) {
-    const norm = u.email.trim().toLowerCase();
-    userMap.set(norm, {
-      email: norm,
-      scope: u.scope,
-      role: normalizeRole(u.role, "viewer"),
+  if (admin) {
+    for (const [email, c] of Object.entries(listEnvClients())) {
+      userMap.set(email, {
+        email,
+        scope: c.scope,
+        role: normalizeRole(c.role, c.scope === "all" ? "admin" : "viewer"),
+      });
+    }
+    for (const u of usersRes.data?.users ?? []) {
+      const norm = u.email.trim().toLowerCase();
+      userMap.set(norm, {
+        email: norm,
+        scope: u.scope,
+        role: normalizeRole(u.role, "viewer"),
+      });
+    }
+  } else if (selfEmail) {
+    userMap.set(selfEmail, {
+      email: selfEmail,
+      scope: current.scope,
+      role: normalizeRole(current.role, "viewer"),
     });
   }
 

@@ -361,6 +361,13 @@ export function ManageAppsWorkspace() {
           </div>
         ) : (
         <>
+        {!loading && !canManage && !forbidden && (
+          <div className="flex items-center gap-2 rounded-2xl border border-[#E5E2DA] bg-[#FDFCFA] px-4 py-3 text-xs text-[#6F6D68]">
+            <Shield className="w-4 h-4 text-[var(--accent)] shrink-0" />
+            <span>Read-only view — Admin role is required to add apps, rotate keys, or edit user permissions.</span>
+          </div>
+        )}
+
         {!apiSynced && (
           <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
