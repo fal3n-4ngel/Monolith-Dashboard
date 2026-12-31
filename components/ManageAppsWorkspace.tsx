@@ -798,7 +798,9 @@ export function ManageAppsWorkspace() {
                         <select
                           aria-label={`Scope for ${u.email}`}
                           value={u.scope}
-                          onChange={(e) => handleUpdateUser(u.email, { scope: e.target.value })}
+                          onChange={(e) =>
+                            handleUpdateUser(u.email, { scope: e.target.value, role: u.role })
+                          }
                           disabled={saving}
                           className="px-3 py-1.5 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs cursor-pointer"
                         >
@@ -813,7 +815,10 @@ export function ManageAppsWorkspace() {
                           aria-label={`Role for ${u.email}`}
                           value={u.role}
                           onChange={(e) =>
-                            handleUpdateUser(u.email, { role: e.target.value as WorkspaceRole })
+                            handleUpdateUser(u.email, {
+                              scope: u.scope,
+                              role: e.target.value as WorkspaceRole,
+                            })
                           }
                           disabled={saving}
                           className="px-3 py-1.5 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs cursor-pointer"

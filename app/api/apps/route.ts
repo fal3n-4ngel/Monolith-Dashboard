@@ -297,9 +297,17 @@ export async function PATCH(req: Request): Promise<Response> {
   }
 
   const email = String(body.email ?? "").trim().toLowerCase();
-  const scope = String(body.scope ?? "all").trim();
-  const role = normalizeRole(body.role, "viewer");
   if (!email) return Response.json({ error: "Email is required" }, { status: 400 });
+
+  const existing = await resolveClientForEmail(email);
+  const scope =
+    body.scope !== undefined
+      ? String(body.scope).trim()
+      : existing?.scope ?? "all";
+  const role =
+    body.role !== undefined
+      ? normalizeRole(body.role, "viewer")
+      : normalizeRole(existing?.role, "viewer");
 
   const res = await apiJson<{ detail?: string; message?: string }>("/api/v1/admin/users", bearer, {
     method: "POST",
