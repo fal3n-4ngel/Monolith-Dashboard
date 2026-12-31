@@ -84,6 +84,8 @@ export function AuditStreamDashboard() {
   const [error, setError] = useState<string | null>(null);
   const [selected, setSelected] = useState<AuditLogEntry | null>(null);
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
+  const [live, setLive] = useState(false);
+  const [actionPreset, setActionPreset] = useState<"" | "CREATE" | "UPDATE" | "DELETE">("");
 
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
 
@@ -109,6 +111,14 @@ export function AuditStreamDashboard() {
   // Instant client-side filtering on cached/loaded entries
   const filteredEntries = useMemo(() => {
     return rawEntries.filter((e) => {
+      if (actionPreset) {
+        const act = (e.action ?? e.eventType ?? "").toUpperCase();
+        if (actionPreset === "DELETE") {
+          if (!act.includes("DELETE") && !act.includes("REMOVE")) return false;
+        } else if (!act.includes(actionPreset)) {
+          return false;
+        }
+      }
       if (filters.sourceApp.trim()) {
         if (!e.sourceApp || e.sourceApp.toLowerCase() !== filters.sourceApp.trim().toLowerCase()) {
           return false;
@@ -229,6 +239,14 @@ export function AuditStreamDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (!live) return;
+    const id = window.setInterval(() => {
+      load(filters, "replace", true);
+    }, 15000);
+    return () => window.clearInterval(id);
+  }, [live, filters, load]);
+
   const handleQueryServer = () => {
     setCursor(null);
     setMobileFilterOpen(false);
@@ -237,10 +255,40 @@ export function AuditStreamDashboard() {
 
   const resetFilters = () => {
     setFilters(EMPTY_FILTERS);
+    setActionPreset("");
     setMobileFilterOpen(false);
   };
 
-  const hasActiveFilters = useMemo(() => Object.values(filters).some((v) => v.trim() !== ""), [filters]);
+  const hasActiveFilters = useMemo(
+    () => actionPreset !== "" || Object.values(filters).some((v) => v.trim() !== ""),
+    [actionPreset, filters]
+  );
+
+  // Activity pulse buckets (by day) + domain breakdown for desktop overview
+  const activityBuckets = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of filteredEntries) {
+      if (!e.occurredAt) continue;
+      const d = new Date(e.occurredAt);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    const entries = Array.from(counts.entries()).slice(0, 12).reverse();
+    const max = Math.max(1, ...entries.map(([, c]) => c));
+    return entries.map(([label, count]) => ({ label, count, pct: Math.max(12, Math.round((count / max) * 100)) }));
+  }, [filteredEntries]);
+
+  const domainBreakdown = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of filteredEntries) {
+      const key = e.domain || "other";
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 6);
+  }, [filteredEntries]);
 
   // Lock Source App selector only if user's account scope itself is restricted to a single non-'all' app
   const isAccountScopeLocked = userScope !== "" && userScope.toLowerCase() !== "all";
@@ -249,25 +297,44 @@ export function AuditStreamDashboard() {
     <div className="min-h-screen flex flex-col font-sans bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <WorkspaceHeader
         actions={
-          <button
-            onClick={() => load(filters, "replace", true)}
-            disabled={loading}
-            className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-[4px] bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)] text-[10px] sm:text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[var(--bg-surface)] transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-            <span className="hidden sm:inline">Refresh</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setLive((v) => !v)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-xs text-xs font-medium transition-colors cursor-pointer ${
+                live
+                  ? "bg-[#181817] text-[#EFECE6] border-[#181817]"
+                  : "bg-[#FDFCFA] text-[#6F6D68] border-[#E5E2DA] hover:text-[#181817]"
+              }`}
+              title="Auto-refresh every 15 seconds"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  live ? "bg-[var(--accent)] animate-pulse" : "bg-[#A8A59E]"
+                }`}
+              />
+              <span>{live ? "Live · 15s" : "Live"}</span>
+            </button>
+            <button
+              onClick={() => load(filters, "replace", true)}
+              disabled={loading}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] shadow-xs text-xs font-medium text-[var(--text-primary)] hover:bg-[#F7F5F0] transition-colors disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+              <span className="hidden sm:inline">Refresh</span>
+            </button>
+          </div>
         }
       />
 
-      <main className="flex-1 max-w-[1700px] w-full mx-auto p-3 sm:p-6 lg:p-8 space-y-4 sm:space-y-6">
+      <main className="flex-1 max-w-[1750px] w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 sm:pb-10 space-y-4 sm:space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 px-2 py-0.5 rounded-[3px] bg-[var(--bg-surface)] text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#E6E2D9]/80 text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[var(--text-secondary)]">
               <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
               <span>Audit Stream</span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
+            <h1 className="text-xl sm:text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)]">
               Domain Event Ledger
             </h1>
             <p className="text-xs text-[var(--text-secondary)]">
@@ -287,76 +354,167 @@ export function AuditStreamDashboard() {
                     "text/csv;charset=utf-8"
                   )
                 }
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-[4px] bg-[var(--bg-surface)] hover:bg-[#D8D4CA] text-[10px] sm:text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-primary)] transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] shadow-xs hover:bg-[#F7F5F0] text-xs font-medium text-[var(--text-primary)] transition-colors cursor-pointer"
               >
-                <Download className="w-3.5 h-3.5" />
-                <span>Export CSV</span>
+                <Download className="w-3.5 h-3.5 text-[#6F6D68]" />
+                <span>Export</span>
               </button>
             )}
 
             {/* Mobile Filter Toggle Button */}
             <button
               onClick={() => setMobileFilterOpen((v) => !v)}
-              className="lg:hidden flex items-center gap-1.5 px-2.5 py-1.5 rounded-[4px] border border-[var(--border-subtle)] bg-[var(--bg-card)] text-xs font-mono font-semibold uppercase tracking-wider text-[var(--text-primary)] cursor-pointer"
+              className={`lg:hidden flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border shadow-xs text-xs font-medium transition-colors cursor-pointer ${
+                mobileFilterOpen || hasActiveFilters
+                  ? "bg-[#181817] text-[#EFECE6] border-[#181817]"
+                  : "bg-[#FDFCFA] text-[var(--text-primary)] border-[#E5E2DA]"
+              }`}
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Filters {hasActiveFilters && "•"}</span>
+              <span>Filters{hasActiveFilters ? " •" : ""}</span>
             </button>
           </div>
         </div>
 
         {/* Telemetry Summary Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 border border-dashed border-[var(--border-dashed)] rounded-[6px] bg-[var(--bg-card)] divide-y sm:divide-y-0 sm:divide-x divide-dashed divide-[var(--border-dashed)]">
-          <div className="p-4 space-y-1">
-            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div className="rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(24,24,23,0.03)] space-y-1">
+            <div className="text-[10px] font-mono font-medium uppercase tracking-[0.12em] text-[#8C8982]">
               Events Shown
             </div>
-            <div className="text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
+            <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
               {filteredEntries.length}
-              <span className="text-xs font-mono font-normal text-[var(--text-secondary)] ml-1.5">
+              <span className="text-xs font-mono font-normal text-[#8C8982] ml-1.5">
                 / {rawEntries.length}
               </span>
             </div>
           </div>
-          <div className="p-4 space-y-1">
-            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+          <div className="rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(24,24,23,0.03)] space-y-1">
+            <div className="text-[10px] font-mono font-medium uppercase tracking-[0.12em] text-[#8C8982]">
               Active Apps
             </div>
-            <div className="text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
+            <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
               {new Set(filteredEntries.map((e) => e.sourceApp).filter(Boolean)).size}
             </div>
           </div>
-          <div className="p-4 space-y-1">
-            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+          <div className="rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(24,24,23,0.03)] space-y-1">
+            <div className="text-[10px] font-mono font-medium uppercase tracking-[0.12em] text-[#8C8982]">
               Domains
             </div>
-            <div className="text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
+            <div className="text-xl sm:text-2xl font-semibold tracking-tight tabular-nums text-[var(--text-primary)]">
               {new Set(filteredEntries.map((e) => e.domain).filter(Boolean)).size}
             </div>
           </div>
-          <div className="p-4 space-y-1">
-            <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-secondary)]">
+          <div className="rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(24,24,23,0.03)] space-y-1">
+            <div className="text-[10px] font-mono font-medium uppercase tracking-[0.12em] text-[#8C8982]">
               Latest Event
             </div>
-            <div className="text-xs sm:text-sm font-mono font-semibold text-[var(--text-primary)] pt-1.5 truncate">
+            <div className="text-xs sm:text-sm font-medium text-[var(--text-primary)] pt-1 truncate tabular-nums">
               {filteredEntries[0]?.occurredAt ? formatTs(filteredEntries[0].occurredAt) : "—"}
+            </div>
+          </div>
+        </div>
+
+        {/* Activity Pulse & Quick Presets */}
+        <div className="grid grid-cols-1 lg:grid-cols-[1.4fr_1fr] gap-3">
+          <div className="rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] p-4 shadow-[0_1px_2px_rgba(24,24,23,0.03)] flex flex-col justify-between gap-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[10px] font-mono font-semibold uppercase tracking-[0.12em] text-[#8C8982]">
+                Activity Pulse
+              </span>
+              <span className="text-[11px] font-mono text-[#8C8982]">
+                {activityBuckets.length > 0 ? `${activityBuckets.length} active days` : "No activity"}
+              </span>
+            </div>
+            {activityBuckets.length > 0 ? (
+              <div className="flex items-end gap-1.5 h-16 pt-1">
+                {activityBuckets.map((b, idx) => {
+                  const isLatest = idx === activityBuckets.length - 1;
+                  return (
+                    <div
+                      key={b.label}
+                      title={`${b.label}: ${b.count} events`}
+                      className="flex-1 flex flex-col items-center justify-end h-full gap-1 min-w-0"
+                    >
+                      <div
+                        style={{ height: `${b.pct}%` }}
+                        className={`w-full max-w-[36px] rounded-t-md transition-all ${
+                          isLatest ? "bg-[var(--accent)]" : "bg-[#181817]/85 hover:bg-[#181817]"
+                        }`}
+                      />
+                      <span className="text-[9px] font-mono text-[#8C8982] truncate w-full text-center">
+                        {b.label}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="h-16 flex items-center text-xs text-[#8C8982]">No events to chart.</div>
+            )}
+          </div>
+
+          <div className="rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] p-4 shadow-[0_1px_2px_rgba(24,24,23,0.03)] flex flex-col justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(
+                [
+                  { key: "", label: "All Actions" },
+                  { key: "CREATE", label: "Creates" },
+                  { key: "UPDATE", label: "Updates" },
+                  { key: "DELETE", label: "Deletes" },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.label}
+                  type="button"
+                  onClick={() => setActionPreset(p.key)}
+                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer ${
+                    actionPreset === p.key
+                      ? "bg-[#181817] text-[#EFECE6]"
+                      : "bg-[#F2EFE9] text-[#4A4843] hover:bg-[#E6E2D9]"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {domainBreakdown.map(([domain, count]) => (
+                <button
+                  key={domain}
+                  type="button"
+                  onClick={() =>
+                    setFilters((f) => ({ ...f, domain: f.domain === domain ? "" : domain }))
+                  }
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono transition-colors cursor-pointer ${
+                    filters.domain === domain
+                      ? "bg-[var(--accent)] text-white"
+                      : "bg-[#F7F5F0] border border-[#E5E2DA] text-[#4A4843] hover:border-[#181817]"
+                  }`}
+                >
+                  <span>{domain}</span>
+                  <span className="opacity-70">{count}</span>
+                </button>
+              ))}
             </div>
           </div>
         </div>
 
         {/* Filters Panel (Always open on lg, collapsible on mobile) */}
         <div
-          className={`rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] ${
+          className={`rounded-2xl sm:rounded-3xl border border-[#E5E2DA] bg-[#FDFCFA] shadow-[0_1px_3px_rgba(24,24,23,0.04)] ${
             mobileFilterOpen ? "block" : "hidden lg:block"
           }`}
         >
-          <div className="flex items-center justify-between px-4 py-2.5 border-b border-[var(--border-subtle)] text-[11px] font-mono font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+          <div className="flex items-center justify-between px-4 py-3 border-b border-[#EFECE6] text-[11px] font-mono font-semibold uppercase tracking-widest text-[#8C8982]">
             <div className="flex items-center gap-2">
               <Filter className="w-3.5 h-3.5" />
-              <span>Filters (Instant Client-Side & Cache)</span>
+              <span>Filters</span>
             </div>
             {hasActiveFilters && (
-              <span className="text-[10px] text-[var(--accent)] font-semibold">Instant Filter Active</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[var(--accent)]/10 text-[var(--accent)] font-medium">
+                Active
+              </span>
             )}
           </div>
           <form
@@ -365,7 +523,7 @@ export function AuditStreamDashboard() {
               handleQueryServer();
             }}
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-3 sm:p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 p-4">
               {!isAccountScopeLocked ? (
                 <FilterSelectField
                   label="Source App"
@@ -376,10 +534,10 @@ export function AuditStreamDashboard() {
                 />
               ) : (
                 <div className="flex flex-col gap-1">
-                  <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+                  <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#8C8982] px-1">
                     Source App
                   </span>
-                  <div className="px-2.5 py-1.5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-secondary)]">
+                  <div className="px-3.5 py-2 rounded-full bg-[#F2EFE9] border border-[#E5E2DA] text-xs font-mono text-[#6F6D68]">
                     {userScope} (Locked)
                   </div>
                 </div>
@@ -411,10 +569,10 @@ export function AuditStreamDashboard() {
                 placeholder="2026-08-01T00:00:00Z"
               />
             </div>
-            <div className="flex flex-wrap items-center gap-3 px-3 sm:px-4 pb-3 sm:pb-4">
+            <div className="flex flex-wrap items-center gap-2.5 px-4 pb-4">
               <button
                 type="submit"
-                className="flex items-center gap-2 px-3.5 py-2 rounded-[4px] bg-[var(--text-primary)] text-[var(--bg-primary)] text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[#2B2B29] transition-colors cursor-pointer"
+                className="flex items-center gap-2 px-4 py-2 rounded-full bg-[#181817] text-[#EFECE6] text-xs font-medium hover:bg-[#2B2B29] transition-colors cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5" />
                 <span>Fetch from Server</span>
@@ -424,13 +582,13 @@ export function AuditStreamDashboard() {
                 <button
                   type="button"
                   onClick={resetFilters}
-                  className="px-3 py-2 rounded-[4px] bg-[var(--bg-surface)] text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[#D8D4CA] transition-colors cursor-pointer"
+                  className="px-3.5 py-2 rounded-full bg-[#F2EFE9] text-xs font-medium text-[#181817] hover:bg-[#E5E2DA] transition-colors cursor-pointer"
                 >
-                  Clear Filters
+                  Clear
                 </button>
               )}
-              <span className="ml-auto text-[11px] font-mono text-[var(--text-secondary)]">
-                {filteredEntries.length} of {rawEntries.length} row{rawEntries.length === 1 ? "" : "s"} shown
+              <span className="ml-auto text-[11px] font-mono text-[#8C8982]">
+                {filteredEntries.length} / {rawEntries.length} shown
                 {cursor ? " · more available" : ""}
               </span>
             </div>
@@ -438,14 +596,14 @@ export function AuditStreamDashboard() {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 border border-[var(--accent)] bg-[var(--accent)]/10 px-4 py-3 text-xs">
+          <div className="flex items-start gap-2 rounded-2xl border border-[var(--accent)]/40 bg-[var(--accent)]/10 px-4 py-3 text-xs">
             <AlertTriangle className="w-4 h-4 text-[var(--accent)] shrink-0 mt-0.5" />
             <span className="font-mono break-all">{error}</span>
           </div>
         )}
 
         {/* Audit Log Entries View */}
-        <div className="rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-card)] overflow-hidden">
+        <div className="rounded-2xl sm:rounded-3xl border border-[#E5E2DA] bg-[#FDFCFA] shadow-[0_1px_3px_rgba(24,24,23,0.04)] overflow-hidden">
           {loading ? (
             <div className="py-16 text-center text-xs text-[var(--text-secondary)] font-mono">
               <RefreshCw className="w-4 h-4 animate-spin inline mr-2" />
@@ -524,50 +682,64 @@ export function AuditStreamDashboard() {
               </div>
 
               {/* Responsive Mobile Cards View (shown only on mobile) */}
-              <div className="md:hidden divide-y divide-[var(--border-subtle)] font-mono">
-                {filteredEntries.map((entry, i) => (
-                  <div
-                    key={entry.eventId ?? `${entry.occurredAt}-${i}`}
-                    onClick={() => setSelected(entry)}
-                    className="p-3.5 space-y-2 hover:bg-[var(--bg-primary)] active:bg-[var(--bg-primary)] cursor-pointer transition-colors"
-                  >
-                    <div className="flex items-center justify-between text-xs gap-2">
-                      <span className="font-bold text-[var(--text-primary)] truncate">
-                        {entry.eventType ?? "—"}
-                      </span>
-                      <span className="text-[10px] text-[var(--text-secondary)] shrink-0">
-                        {formatTs(entry.occurredAt)}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
-                      {entry.sourceApp && (
-                        <span className="px-1.5 py-0.5 border border-[var(--border-subtle)] text-[10px] font-semibold text-[var(--text-primary)]">
-                          {entry.sourceApp}
+              <div className="md:hidden divide-y divide-[#EFECE6]">
+                {filteredEntries.map((entry, i) => {
+                  const actionUpper = (entry.action ?? "").toUpperCase();
+                  const actionPillCls =
+                    actionUpper.includes("DELETE") || actionUpper.includes("REMOVE")
+                      ? "bg-rose-50 text-rose-700 border-rose-200/80"
+                      : actionUpper.includes("UPDATE")
+                        ? "bg-amber-50 text-amber-700 border-amber-200/80"
+                        : "bg-emerald-50 text-emerald-700 border-emerald-200/80";
+                  return (
+                    <div
+                      key={entry.eventId ?? `${entry.occurredAt}-${i}`}
+                      onClick={() => setSelected(entry)}
+                      className="px-4 py-3.5 space-y-1.5 hover:bg-[#F7F5F0]/70 active:bg-[#F2EFE9] cursor-pointer transition-colors"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-medium text-[14px] text-[#181817] truncate">
+                          {entry.eventType ?? "—"}
                         </span>
-                      )}
-                      {entry.action && <span className="opacity-80">· {entry.action}</span>}
-                      {entry.domain && <span className="opacity-80">· {entry.domain}</span>}
-                    </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[12px] font-medium text-[#181817] tabular-nums">
+                            {formatTs(entry.occurredAt)}
+                          </span>
+                          <ChevronRight className="w-4 h-4 text-[#A8A59E]" />
+                        </div>
+                      </div>
 
-                    <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)] pt-1 border-t border-[var(--border-subtle)]/50">
-                      <span>User: {entry.userId ?? "—"}</span>
-                      <span className="flex items-center gap-0.5 text-[var(--accent)] font-semibold text-[10px]">
-                        Inspect Details <ChevronRight className="w-3 h-3" />
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {entry.action && (
+                          <span
+                            className={`px-2 py-0.5 rounded-full border text-[10px] font-medium ${actionPillCls}`}
+                          >
+                            {entry.action}
+                          </span>
+                        )}
+                        {entry.sourceApp && (
+                          <span className="px-2 py-0.5 rounded-full bg-[#F2EFE9] text-[#4A4843] text-[10px] font-medium">
+                            {entry.sourceApp}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="text-[11px] font-mono uppercase tracking-wider text-[#8C8982] truncate">
+                        {[entry.domain, entry.userId].filter(Boolean).join(" · ") || "—"}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </>
           )}
 
           {cursor && !loading && (
-            <div className="border-t border-[var(--border-subtle)] p-3 text-center">
+            <div className="border-t border-[#EFECE6] p-3.5 text-center">
               <button
                 onClick={() => load(filters, "append")}
                 disabled={loadingMore}
-                className="px-4 py-2 border border-[var(--border-subtle)] text-xs font-mono font-semibold uppercase tracking-widest hover:bg-[var(--bg-primary)] transition-colors disabled:opacity-50 cursor-pointer"
+                className="px-5 py-2 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs font-medium text-[#181817] hover:bg-[#EFECE6] transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {loadingMore ? "Loading…" : "Load more"}
               </button>
@@ -594,7 +766,7 @@ function FilterField({
 }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+      <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#8C8982] px-1">
         {label}
       </span>
       <input
@@ -602,7 +774,7 @@ function FilterField({
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        className="px-2.5 py-1.5 rounded-[4px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono focus:outline-none focus:border-[var(--border-strong)] transition-colors w-full"
+        className="px-3.5 py-2 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs font-sans placeholder:text-[#A8A59E] focus:outline-none focus:border-[#181817] focus:bg-white transition-colors w-full"
       />
     </label>
   );
@@ -623,13 +795,13 @@ function FilterSelectField({
 }) {
   return (
     <label className="flex flex-col gap-1">
-      <span className="text-[10px] font-mono font-bold uppercase tracking-widest text-[var(--text-secondary)]">
+      <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#8C8982] px-1">
         {label}
       </span>
       <select
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="px-2.5 py-1.5 rounded-[4px] bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono focus:outline-none focus:border-[var(--border-strong)] transition-colors w-full cursor-pointer"
+        className="px-3.5 py-2 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs font-sans focus:outline-none focus:border-[#181817] focus:bg-white transition-colors w-full cursor-pointer"
       >
         <option value="">{allLabel}</option>
         {options.map((opt) => (
@@ -644,22 +816,26 @@ function FilterSelectField({
 
 function DetailModal({ entry, onClose }: { entry: AuditLogEntry; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+      onClick={onClose}
+    >
       <div
-        className="bg-[var(--bg-card)] border border-[var(--border-strong)] max-w-2xl w-full max-h-[90vh] flex flex-col shadow-xl"
+        className="bg-[#FDFCFA] border border-[#E5E2DA] rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[88vh] flex flex-col shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="w-10 h-1 rounded-full bg-[#DCD8CE] mx-auto mt-2.5 sm:hidden shrink-0" />
         {/* Sticky Header */}
-        <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-[var(--border-subtle)] sticky top-0 bg-[var(--bg-card)] z-10 shrink-0">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#EFECE6] sticky top-0 bg-[#FDFCFA] z-10 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
             <Database className="w-4 h-4 text-[var(--accent)] shrink-0" />
-            <span className="font-mono font-bold text-xs sm:text-sm text-[var(--text-primary)] truncate">
+            <span className="font-semibold text-sm text-[var(--text-primary)] truncate">
               {entry.eventType ?? "EVENT_DETAILS"}
             </span>
           </div>
           <button
             onClick={onClose}
-            className="p-1 hover:bg-[var(--bg-primary)] transition-colors cursor-pointer shrink-0 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            className="p-1.5 rounded-full hover:bg-[#F2EFE9] transition-colors cursor-pointer shrink-0 text-[#6F6D68] hover:text-[#181817]"
             title="Close modal"
           >
             <X className="w-4 h-4" />
@@ -724,6 +900,20 @@ function CleanPayloadView({ payload }: { payload?: Record<string, unknown> | str
   }
 
   if (!parsed || Object.keys(parsed).length === 0) return null;
+
+  if (typeof parsed.encrypted === "string") {
+    return (
+      <div className="rounded-2xl border border-[#E5E2DA] bg-[#F7F5F0] p-4 flex items-center gap-3 text-xs text-[#6F6D68]">
+        <Lock className="w-4 h-4 text-[var(--accent)] shrink-0" />
+        <div>
+          <div className="font-semibold text-[#181817]">Encrypted Payload</div>
+          <div>
+            Elevated Viewer role and an app encryption key in <code className="font-mono">/apps</code> are required to decrypt.
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const entries = Object.entries(parsed);
 

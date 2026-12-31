@@ -3,18 +3,21 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useSession, signOut } from "next-auth/react";
-import { LogOut } from "lucide-react";
+import { useSession, signIn, signOut } from "next-auth/react";
+import { Activity, BookOpen, FileSpreadsheet, GitFork, Layers, LogIn, LogOut } from "lucide-react";
 import { MonolithLogo } from "@/components/MonolithLogo";
 
 const TABS = [
-  { href: "/audit", label: "Audit Log" },
-  { href: "/reports", label: "Reports" },
+  { href: "/audit", label: "Audit", desktopLabel: "Audit Log", icon: Activity },
+  { href: "/reports", label: "Reports", desktopLabel: "Reports", icon: FileSpreadsheet },
+  { href: "/apps", label: "Apps", desktopLabel: "Manage Apps", icon: Layers },
+  { href: "/docs", label: "Docs", desktopLabel: "Docs", icon: BookOpen },
+  { href: "/github", label: "GitHub", desktopLabel: "Tickets & GitHub", icon: GitFork },
 ];
 
 export function WorkspaceHeader({ actions }: { actions?: React.ReactNode }) {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
 
   const handleSignOut = () => {
     try {
@@ -25,53 +28,107 @@ export function WorkspaceHeader({ actions }: { actions?: React.ReactNode }) {
     signOut({ callbackUrl: "/" });
   };
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)]/95 backdrop-blur-md">
-      <div className="max-w-[1700px] mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-4">
-        <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-          <Link href="/audit" className="flex items-center gap-2">
-            <div className="w-6 h-6 rounded-[4px] bg-[#181817] flex items-center justify-center">
-              <MonolithLogo size={14} />
-            </div>
-            <span className="font-semibold text-sm sm:text-base tracking-tight text-[var(--text-primary)]">
-              Monolith
-            </span>
-          </Link>
-          <nav className="flex items-center rounded-[6px] bg-[#181817] p-0.5 gap-0.5">
-            {TABS.map((tab) => {
-              const active = pathname === tab.href;
-              return (
-                <Link
-                  key={tab.href}
-                  href={tab.href}
-                  className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-[4px] text-[10px] sm:text-[11px] font-mono font-semibold uppercase tracking-wider transition-colors ${
-                    active
-                      ? "bg-[#EFECE6] text-[#181817]"
-                      : "text-[#A8A59E] hover:text-[#EFECE6]"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  {active && <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
+  const handleSignIn = () => {
+    signIn("google", {
+      callbackUrl: pathname && pathname !== "/" ? pathname : "/audit",
+      prompt: "select_account",
+    });
+  };
 
-        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          {actions}
-          {session?.user && (
-            <button
-              onClick={handleSignOut}
-              className="flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 rounded-[4px] text-xs font-mono font-semibold text-[var(--text-secondary)] hover:text-red-700 hover:bg-red-50 bg-[var(--bg-surface)]/70 border border-[var(--border-subtle)] transition-colors cursor-pointer"
-              title="Log out"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden md:inline">Log out</span>
-            </button>
-          )}
+  return (
+    <>
+      <header className="sticky top-0 z-40 border-b border-[#E5E2DA] bg-[var(--bg-primary)]/90 backdrop-blur-xl">
+        <div className="max-w-[1750px] mx-auto px-4 sm:px-6 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-4 shrink-0">
+            <Link href="/audit" className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg bg-[#181817] flex items-center justify-center shadow-xs">
+                <MonolithLogo size={16} />
+              </div>
+              <span className="font-semibold text-[15px] tracking-tight text-[var(--text-primary)]">
+                Monolith
+              </span>
+            </Link>
+
+            <nav className="hidden sm:flex items-center rounded-full bg-[#E6E2D9] p-1 gap-0.5">
+              {TABS.map((tab) => {
+                const active = pathname === tab.href;
+                return (
+                  <Link
+                    key={tab.href}
+                    href={tab.href}
+                    className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
+                      active
+                        ? "bg-[#181817] text-[#EFECE6] shadow-xs"
+                        : "text-[#6F6D68] hover:text-[#181817]"
+                    }`}
+                  >
+                    <span>{tab.desktopLabel}</span>
+                    {active && <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />}
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {actions}
+            {session?.user ? (
+              <button
+                onClick={handleSignOut}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium text-[#6F6D68] hover:text-red-700 hover:bg-red-50 bg-[#FDFCFA] border border-[#E5E2DA] shadow-xs transition-colors cursor-pointer"
+                title="Log out"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Log out</span>
+              </button>
+            ) : (
+              status !== "loading" && (
+                <button
+                  onClick={handleSignIn}
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] shadow-xs transition-colors cursor-pointer"
+                  title="Sign in"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Sign in</span>
+                </button>
+              )
+            )}
+          </div>
         </div>
+      </header>
+
+      {/* Mobile Floating Pill Navigation Dock */}
+      <MobileDock />
+    </>
+  );
+}
+
+export function MobileDock() {
+  const pathname = usePathname();
+  return (
+    <nav
+      aria-label="Mobile workspace navigation"
+      className="sm:hidden fixed bottom-4 inset-x-4 z-40 flex justify-center pointer-events-none"
+    >
+      <div className="pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-[#FDFCFA]/95 backdrop-blur-xl border border-[#E5E2DA] shadow-[0_10px_30px_rgba(24,24,23,0.14)]">
+        {TABS.map(({ href, label, icon: Icon }) => {
+          const active = pathname === href;
+          return (
+            <Link
+              key={href}
+              href={href}
+              className={`inline-flex items-center gap-1.5 rounded-full text-xs font-medium transition-all ${
+                active
+                  ? "bg-[#181817] text-[#EFECE6] px-4 py-2 shadow-xs"
+                  : "text-[#6F6D68] hover:text-[#181817] px-3 py-2"
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" />
+              {active && <span>{label}</span>}
+            </Link>
+          );
+        })}
       </div>
-    </header>
+    </nav>
   );
 }

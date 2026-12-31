@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { MonolithLogo } from "@/components/MonolithLogo";
 import { MonolithDocs } from "@/components/MonolithDocs";
+import { WorkspaceHeader } from "@/components/WorkspaceHeader";
 
 const GITHUB_ISSUE_URL = "https://github.com/fal3n-4ngel/monolith-dashboard/issues/new/choose";
 
@@ -14,37 +15,19 @@ export const metadata: Metadata = {
 export default function DocsPage() {
   return (
     <div className="min-h-screen bg-[var(--bg-primary)] text-[var(--text-primary)] font-sans">
-      <header className="sticky top-0 z-50 border-b border-[var(--border-subtle)] bg-[var(--bg-primary)]/92 backdrop-blur-md">
-        <div className="max-w-[1320px] mx-auto px-6 sm:px-8 h-14 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-2.5">
-            <div className="w-7 h-7 rounded-[4px] bg-[#181817] flex items-center justify-center">
-              <MonolithLogo size={16} />
-            </div>
-            <span className="font-semibold text-sm tracking-tight text-[var(--text-primary)]">Monolith</span>
+      <WorkspaceHeader
+        actions={
+          <Link
+            href="/apps"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] text-xs font-medium transition-colors"
+          >
+            <span>Manage Apps</span>
+            <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
           </Link>
+        }
+      />
 
-          <div className="flex items-center gap-5">
-            <Link
-              href="/"
-              className="hidden sm:flex items-center gap-1.5 text-[11px] font-mono font-medium uppercase tracking-[0.12em] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-            >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              <span>Back to Home</span>
-            </Link>
-            <a
-              href={GITHUB_ISSUE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-[4px] bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] text-[10px] font-mono font-semibold uppercase tracking-wider transition-colors"
-            >
-              <span>Integration Ticket</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
-            </a>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-[1320px] mx-auto px-6 sm:px-8 py-12 sm:py-16">
+      <main className="max-w-[1750px] mx-auto px-4 sm:px-8 py-10 sm:py-14">
         <div className="space-y-3 mb-12 border-b border-dashed border-[var(--border-dashed)] pb-10">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[var(--bg-surface)] text-[10px] font-mono font-semibold uppercase tracking-[0.14em] text-[var(--text-primary)]">
             <span className="w-1.5 h-1.5 rounded-full bg-[var(--accent)]" />
@@ -62,7 +45,7 @@ export default function DocsPage() {
         <MonolithDocs />
       </main>
 
-      <footer className="border-t border-[var(--border-subtle)] py-10 px-6 sm:px-8">
+      <footer className="border-t border-[var(--border-subtle)] pt-10 pb-24 sm:pb-10 px-6 sm:px-8">
         <div className="max-w-[1320px] mx-auto flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
           <div className="flex items-center gap-2.5">
             <div className="w-6 h-6 rounded-[4px] bg-[#181817] flex items-center justify-center">

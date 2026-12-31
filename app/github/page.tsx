@@ -2,6 +2,7 @@
 
 import React from "react";
 import { NavigationHeader } from "@/components/NavigationHeader";
+import { WorkspaceHeader } from "@/components/WorkspaceHeader";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { GithubActivityWidget } from "@/components/GithubActivityWidget";
 import { GithubReposWidget } from "@/components/GithubReposWidget";
@@ -12,9 +13,9 @@ export default function GithubPage() {
   return (
     <ProtectedRoute>
       <div className="min-h-screen flex flex-col font-sans bg-[var(--bg-primary)] text-[var(--text-primary)]">
-        <NavigationHeader />
+        <WorkspaceHeader />
 
-        <main className="flex-1 max-w-[1700px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        <main className="flex-1 max-w-[1750px] w-full mx-auto px-3.5 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-24 sm:pb-10 space-y-6">
           <div>
             <h1 className="text-xl font-bold tracking-tight text-[var(--text-primary)]">GitHub &amp; System Telemetry</h1>
             <p className="text-xs text-[var(--text-secondary)] mt-0.5">

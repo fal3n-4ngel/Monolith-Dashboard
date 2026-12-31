@@ -58,34 +58,24 @@ export function AppIntegrationTicketsWidget() {
 
   const newTicketUrl = "https://github.com/fal3n-4ngel/Monolith/issues/new?template=app-integration.yml";
 
-  const fetchTickets = async () => {
+  const fetchTickets = async (force = false) => {
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch("https://api.github.com/repos/fal3n-4ngel/Monolith/issues?labels=app-integration&state=all&per_page=50");
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = (await res.json()) as GithubIssue[];
+      const res = await fetch("/api/github/tickets", force ? { cache: "no-store" } : {});
+      const raw = await res.text();
+      const parsed = raw ? JSON.parse(raw) : null;
+      if (!res.ok) throw new Error(parsed?.message || parsed?.error || `HTTP ${res.status}`);
+      const data = (Array.isArray(parsed?.issues) ? parsed.issues : []) as GithubIssue[];
 
-      // Strictly filter real GitHub issues (ignore PRs, bot PRs, dependabot bumps)
-      const realIssues = (Array.isArray(data) ? data : [])
-        .filter((issue) => {
-          const isPr = "pull_request" in issue;
-          const isBot = issue.user?.login?.includes("[bot]") || issue.user?.type === "Bot";
-          const titleLower = issue.title.toLowerCase();
-          const isDependabotPr =
-            titleLower.startsWith("chore(deps") ||
-            titleLower.includes("bump ") ||
-            titleLower.includes("dependabot");
-          return !isPr && !isBot && !isDependabotPr;
-        })
-        .map((issue) => {
-          const { email, sourceApp } = extractMetadataFromBody(issue.body, issue.title);
-          return {
-            ...issue,
-            parsedEmail: email,
-            parsedSourceApp: sourceApp,
-          };
-        });
+      const realIssues = data.map((issue) => {
+        const { email, sourceApp } = extractMetadataFromBody(issue.body, issue.title);
+        return {
+          ...issue,
+          parsedEmail: email,
+          parsedSourceApp: sourceApp,
+        };
+      });
 
       setAllTickets(realIssues);
     } catch (err) {
@@ -113,7 +103,7 @@ export function AppIntegrationTicketsWidget() {
   });
 
   return (
-    <div className="border border-[var(--border-strong)] bg-[var(--bg-card)] font-sans">
+    <div className="rounded-2xl border border-[#E5E2DA] bg-[#FDFCFA] shadow-[0_1px_3px_rgba(24,24,23,0.04)] font-sans overflow-hidden">
       {/* Header Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[var(--border-subtle)]">
         <div className="flex items-center gap-2">
@@ -153,7 +143,7 @@ export function AppIntegrationTicketsWidget() {
           )}
 
           <button
-            onClick={fetchTickets}
+            onClick={() => fetchTickets(true)}
             disabled={loading}
             className="p-1 hover:bg-[var(--bg-primary)] transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
             title="Refresh tickets from GitHub"

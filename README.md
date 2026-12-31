@@ -42,6 +42,9 @@ Hosting:    Vercel — monolith.adithyakrishnan.com
 
 ## Features
 
+- **Self-service app onboarding (`/apps`).** Register new apps, issue or rotate `mono_k1_...` API keys (stored as SHA-256 hashes in Firestore via `monolith-api`), assign users to app scopes, and manage per-app payload encryption keys from the UI.
+- **Two-tier viewer roles.** `viewer` (Normal Viewer) sees event metadata only; `elevated_viewer` (Elevated Viewer) decrypts `payload.encrypted` and runs BigQuery reports; `admin` manages apps, keys, and roles.
+- **Per-app envelope encryption.** App decryption secrets are envelope-wrapped (AES-256-GCM) with `MONOLITH_MASTER_KEK` instead of global per-app env vars.
 - **Server-side proxies.** The browser never holds a Monolith key — [`/api/audit/logs`](app/api/audit/logs/route.ts) and [`/api/reports`](app/api/reports/route.ts) hold it and forward to Monolith API on the signed-in user's behalf.
 - **Per-identity scoping.** `DASHBOARD_CLIENTS` maps an email to `{ scope, key }`. A scoped user sees only their app; the proxy pins `sourceApp` / `callerApp` on every request, and the key it presents is itself bound to that app upstream.
 - **Reports UI.** Typed inputs, sensible defaults, a client picker restricted to the apps a report applies to, a `General` / per-app tab split, and a one-click CSV download.
@@ -54,16 +57,20 @@ Hosting:    Vercel — monolith.adithyakrishnan.com
 app/
 ├── audit/            # Audit-log workspace (ProtectedRoute)
 ├── reports/          # Reports workspace (ProtectedRoute)
+├── apps/             # Manage Apps, API keys, encryption & roles (ProtectedRoute)
 ├── docs/             # Documentation portal
 ├── api/
-│   ├── audit/logs/   # Server proxy → Monolith API GET /api/v1/audit/logs
+│   ├── audit/logs/   # Server proxy → Monolith API GET /api/v1/audit/logs (role-gated decrypt)
 │   ├── reports/      # Server proxies → GET /api/v1/reports + /{id}/run
+│   ├── apps/         # Control-plane API → monolith-api /api/v1/admin/apps + local store
 │   ├── mcp/          # Model Context Protocol server
 │   └── auth/         # NextAuth handlers
-components/           # AuditStreamDashboard, ReportsWorkspace, WorkspaceHeader, landing
+components/           # AuditStreamDashboard, ReportsWorkspace, ManageAppsWorkspace, WorkspaceHeader, landing
 lib/
 ├── nextauth.ts       # Google auth, sign-in gated to registered identities
-├── dashboard-clients.ts  # email → { scope, key }
+├── dashboard-clients.ts  # email → { scope, key, role } + app access store
+├── envelope-crypto.ts    # AES-256-GCM key wrapping via MONOLITH_MASTER_KEK
+├── audit-decrypt.ts      # Per-app payload decryption for elevated_viewer / admin
 ├── postback.ts       # fire-and-forget usage telemetry to Monolith API
 └── mcp/              # MCP auth, rate limit, and audit tools
 ```
@@ -96,7 +103,7 @@ npm install
 
 ### Configure
 
-Create `.env.local` (git-ignored) with the Google OAuth credentials (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_SECRET`), the allow-listed identity (`ALLOWED_EMAIL`), and a Monolith API key (`MONOLITH_API_KEY`). To point the proxies at a local Monolith API instead of production:
+Create `.env.local` (git-ignored) with the Google OAuth credentials (`AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_SECRET`), the allow-listed identity (`ALLOWED_EMAIL`), `MONOLITH_MASTER_KEK` (32-byte key-encryption secret for wrapping per-app decryption keys), and a Monolith API key (`MONOLITH_API_KEY`). To point the proxies at a local Monolith API instead of production:
 
 ```env
 MONOLITH_API_URL=http://localhost:8080

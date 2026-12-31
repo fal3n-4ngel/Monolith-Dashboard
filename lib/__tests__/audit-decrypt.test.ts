@@ -1,6 +1,6 @@
 import crypto from "crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { decryptAuditLogResponse } from "@/lib/audit-decrypt";
+import { describe, expect, it } from "vitest";
+import { decryptAuditLogResponse, type AppEncryptionResolver } from "@/lib/audit-decrypt";
 
 const HKDF_SALT_V2 = "continuum-home-salt-v2";
 const HKDF_INFO_V2 = "continuum-home-at-rest-aes256gcm-v2";
@@ -23,26 +23,30 @@ function encryptPayload(
   return version === "legacy" ? body : `${version}:${body}`;
 }
 
+const mockResolver: AppEncryptionResolver = (appId: string) => {
+  if (appId !== "continuum-home") return null;
+  return {
+    hkdfSalt: HKDF_SALT_V2,
+    hkdfInfo: HKDF_INFO_V2,
+    keys: [
+      { label: "prd", secret: "prd-secret-key" },
+      { label: "prd-previous", secret: "prd-prev-key" },
+      { label: "uat", secret: "uat-secret-key" },
+      { label: "uat-previous", secret: "uat-prev-key" },
+    ],
+  };
+};
+
 describe("decryptAuditLogResponse", () => {
-  const savedEnv = { ...process.env };
-
-  beforeEach(() => {
-    process.env.CONTINUUM_ENCRYPTION_KEY = "prd-secret-key";
-    process.env.CONTINUUM_ENCRYPTION_KEY_PREVIOUS = "prd-prev-key";
-    process.env.CONTINUUM_UAT_ENCRYPTION_KEY = "uat-secret-key";
-    process.env.CONTINUUM_UAT_ENCRYPTION_KEY_PREVIOUS = "uat-prev-key";
-  });
-
-  afterEach(() => {
-    process.env = { ...savedEnv };
-  });
-
-  it("decrypts v2 HKDF payloads in a results wrapper and preserves environment", () => {
+  it("decrypts v2 HKDF payloads using per-app keys and preserves environment", () => {
     const encrypted = encryptPayload("prd-secret-key", { amount: 420, category: "food" }, "v2");
-    const output = decryptAuditLogResponse({
-      count: 1,
-      results: [{ id: "1", payload: { encrypted, environment: "production" } }],
-    });
+    const output = decryptAuditLogResponse(
+      {
+        count: 1,
+        results: [{ id: "1", sourceApp: "continuum-home", payload: { encrypted, environment: "production" } }],
+      },
+      mockResolver
+    );
 
     expect(output.results[0].payload).toEqual({
       amount: 420,
@@ -55,10 +59,13 @@ describe("decryptAuditLogResponse", () => {
     const v1 = encryptPayload("prd-secret-key", { item: "v1-item" }, "v1");
     const legacy = encryptPayload("prd-secret-key", { item: "legacy-item" }, "legacy");
 
-    const output = decryptAuditLogResponse([
-      { id: "1", payload: { encrypted: v1 } },
-      { id: "2", payload: { encrypted: legacy } },
-    ]);
+    const output = decryptAuditLogResponse(
+      [
+        { id: "1", sourceApp: "continuum-home", payload: { encrypted: v1 } },
+        { id: "2", sourceApp: "continuum-home", payload: { encrypted: legacy } },
+      ],
+      mockResolver
+    );
 
     expect(output[0].payload).toEqual({ item: "v1-item" });
     expect(output[1].payload).toEqual({ item: "legacy-item" });
@@ -66,9 +73,12 @@ describe("decryptAuditLogResponse", () => {
 
   it("prefers UAT keys when environment is uat and falls back to previous keys", () => {
     const uatPrev = encryptPayload("uat-prev-key", { envCheck: "uat-rotated" }, "v2");
-    const output = decryptAuditLogResponse({
-      results: [{ id: "1", payload: { encrypted: uatPrev, environment: "uat" } }],
-    });
+    const output = decryptAuditLogResponse(
+      {
+        results: [{ id: "1", sourceApp: "continuum-home", payload: { encrypted: uatPrev, environment: "uat" } }],
+      },
+      mockResolver
+    );
 
     expect(output.results[0].payload).toEqual({
       envCheck: "uat-rotated",
@@ -76,30 +86,31 @@ describe("decryptAuditLogResponse", () => {
     });
   });
 
-  it("leaves entries untouched when no key matches, payload is malformed, or no keys are configured", () => {
+  it("leaves entries untouched when no key matches, payload is malformed, or app has no keys", () => {
     const unknownKey = encryptPayload("other-key", { secret: true }, "v2");
-    const malformed = { id: "2", payload: { encrypted: "v2:bad" } };
-    const plain = { id: "3", payload: { alreadyPlain: true } };
+    const malformed = { id: "2", sourceApp: "continuum-home", payload: { encrypted: "v2:bad" } };
+    const plain = { id: "3", sourceApp: "continuum-home", payload: { alreadyPlain: true } };
 
-    const output = decryptAuditLogResponse({
-      results: [{ id: "1", payload: { encrypted: unknownKey } }, malformed, plain],
-    });
+    const output = decryptAuditLogResponse(
+      {
+        results: [{ id: "1", sourceApp: "continuum-home", payload: { encrypted: unknownKey } }, malformed, plain],
+      },
+      mockResolver
+    );
 
     expect(output.results[0].payload).toEqual({ encrypted: unknownKey });
     expect(output.results[1]).toEqual(malformed);
     expect(output.results[2]).toEqual(plain);
 
-    delete process.env.CONTINUUM_ENCRYPTION_KEY;
-    delete process.env.CONTINUUM_ENCRYPTION_KEY_PREVIOUS;
-    delete process.env.CONTINUUM_UAT_ENCRYPTION_KEY;
-    delete process.env.CONTINUUM_UAT_ENCRYPTION_KEY_PREVIOUS;
-
-    const noKeyOut = decryptAuditLogResponse([{ id: "4", payload: { encrypted: unknownKey } }]);
+    const noKeyOut = decryptAuditLogResponse(
+      [{ id: "4", sourceApp: "other-app", payload: { encrypted: unknownKey } }],
+      mockResolver
+    );
     expect(noKeyOut[0].payload).toEqual({ encrypted: unknownKey });
   });
 
   it("returns non-array/non-results data as-is", () => {
-    expect(decryptAuditLogResponse(null)).toBeNull();
-    expect(decryptAuditLogResponse({ foo: "bar" })).toEqual({ foo: "bar" });
+    expect(decryptAuditLogResponse(null, mockResolver)).toBeNull();
+    expect(decryptAuditLogResponse({ foo: "bar" }, mockResolver)).toEqual({ foo: "bar" });
   });
 });

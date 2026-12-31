@@ -1,5 +1,5 @@
 import { auth } from "@/lib/nextauth";
-import { clientForEmail } from "@/lib/dashboard-clients";
+import { canDecryptPayloads, clientForEmail } from "@/lib/dashboard-clients";
 import { decryptAuditLogResponse } from "@/lib/audit-decrypt";
 
 const MONOLITH_API_URL = (
@@ -44,18 +44,18 @@ export async function GET(req: Request): Promise<Response> {
 
   let res: Response;
   try {
-    // For default initial loads without filters, revalidate every 15s to reduce upstream load
-    const fetchOptions: RequestInit = (!isFiltered && !forceFresh)
-      ? { next: { revalidate: 15 }, headers: { Authorization: `Bearer ${client.key}`, "Content-Type": "application/json" } }
-      : { cache: "no-store", headers: { Authorization: `Bearer ${client.key}`, "Content-Type": "application/json" } };
-
-    res = await fetch(upstream, fetchOptions);
+    // Never store authenticated audit log responses in Next.js's server Data Cache;
+    // short-lived browser caching is still controlled via the response Cache-Control header below.
+    res = await fetch(upstream, {
+      cache: "no-store",
+      headers: { Authorization: `Bearer ${client.key}`, "Content-Type": "application/json" },
+    });
   } catch {
     return Response.json({ error: "upstream_unreachable", message: "Could not reach monolith-api" }, { status: 502 });
   }
 
   let body = await res.text();
-  if (res.ok) {
+  if (res.ok && canDecryptPayloads(client)) {
     try {
       body = JSON.stringify(decryptAuditLogResponse(JSON.parse(body)));
     } catch {

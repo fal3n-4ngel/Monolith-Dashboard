@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   Database,
   Ticket,
@@ -305,43 +306,43 @@ export function MonolithDocs() {
           <DocSectionShell
             section={SECTIONS[0]}
             headerAction={
-              <a
-                href={GITHUB_ISSUE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1.5 px-4 py-2 bg-[var(--text-primary)] text-[var(--bg-primary)] text-xs font-bold hover:bg-[var(--accent)] transition-colors shrink-0"
+              <Link
+                href="/apps"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--text-primary)] text-[var(--bg-primary)] text-xs font-bold hover:bg-[var(--accent)] transition-colors shrink-0"
               >
-                <span>Open an Integration Ticket</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+                <span>Open Manage Apps</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             }
           >
             <div className="space-y-3">
-              <SubHeading id="integration-ticket">Step 1 · Submit an integration ticket</SubHeading>
+              <SubHeading id="integration-ticket">Step 1 · Register app &amp; issue API key in /apps</SubHeading>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                Open a{" "}
-                <a
-                  href={GITHUB_APP_INTEGRATION_ISSUE_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                Open{" "}
+                <Link
+                  href="/apps"
                   className="font-semibold text-[var(--text-primary)] underline decoration-[var(--border-subtle)] underline-offset-2 hover:decoration-[var(--text-primary)]"
                 >
-                  GitHub Issue
-                </a>{" "}
-                on the repo — it auto-populates as a ticket on the project board, no separate account or
-                board access needed — specifying your <code className="font-mono text-[var(--text-primary)]">sourceApp</code> identifier
-                (e.g. <code className="font-mono text-[var(--text-primary)]">&quot;my-task-app&quot;</code>), target domain
-                group, and allowlisted <code className="font-mono text-[var(--text-primary)]">DomainEventType</code> names.
+                  Manage Apps
+                </Link>{" "}
+                and submit your <code className="font-mono text-[var(--text-primary)]">sourceApp</code> identifier
+                (e.g. <code className="font-mono text-[var(--text-primary)]">&quot;my-task-app&quot;</code>), domain,
+                and allowlisted event types. Monolith stores the registry in Firestore, provisions BigQuery tables
+                automatically, and issues a one-time <code className="font-mono text-[var(--text-primary)]">mono_k1_...</code>{" "}
+                bearer key.
               </p>
             </div>
 
             <div className="space-y-3">
-              <SubHeading id="server-provisioning">Step 2 · Enum &amp; table provisioning</SubHeading>
+              <SubHeading id="server-provisioning">Step 2 · Assign roles &amp; optional encryption keys</SubHeading>
               <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-                The Monolith maintainer registers <code className="font-mono text-[var(--text-primary)]">SourceApp.java</code>{" "}
-                and <code className="font-mono text-[var(--text-primary)]">DomainEventType.java</code> enums, and
-                provisions BigQuery destination tables (<code className="font-mono text-[var(--text-primary)]">my_task_app_tasks</code>)
-                with <b className="text-[var(--text-primary)]">permanent retention</b> and daily partitioning.
+                In <code className="font-mono text-[var(--text-primary)]">/apps</code>, assign Google users to the app as{" "}
+                <b className="text-[var(--text-primary)]">Normal Viewer</b> (<code className="font-mono">viewer</code> — metadata only),{" "}
+                <b className="text-[var(--text-primary)]">Elevated Viewer</b> (<code className="font-mono">elevated_viewer</code> — decrypts{" "}
+                <code className="font-mono">payload.encrypted</code> &amp; runs reports), or{" "}
+                <b className="text-[var(--text-primary)]">Admin</b>. If your app encrypts payloads before sending, add its
+                encryption key under the app&apos;s <b className="text-[var(--text-primary)]">Encryption</b> drawer (envelope-wrapped with{" "}
+                <code className="font-mono">MONOLITH_MASTER_KEK</code>).
               </p>
             </div>
 
@@ -463,7 +464,7 @@ def send_domain_event(event_type: str, user_id: str, user_email: str, payload: d
           <DocSectionShell
             section={SECTIONS[1]}
             headerAction={
-              <span className="text-xs font-mono font-bold bg-[var(--bg-primary)] px-3 py-1.5 border border-[var(--border-subtle)] text-[var(--text-primary)] shrink-0">
+              <span className="text-[11px] sm:text-xs font-mono font-bold bg-[var(--bg-primary)] px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] text-[var(--text-primary)] break-all max-w-full">
                 POST {MONOLITH_ENDPOINT}
               </span>
             }
