@@ -1,6 +1,5 @@
 import NextAuth from "next-auth";
 import GoogleProvider from "next-auth/providers/google";
-import { resolveClientForEmail } from "@/lib/dashboard-clients";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   providers: [
@@ -13,10 +12,11 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     error: "/unauthorized",
   },
   callbacks: {
-    // Only identities in DASHBOARD_CLIENTS (or the ALLOWED_EMAIL fallback) may sign in.
-    // The proxies re-check this and derive scope on every request.
+    // Allow any Google account to establish a session so unregistered users can
+    // self-onboard a new app on /unauthorized. All data/admin routes enforce
+    // resolveClientForEmail(session?.user?.email) on every request.
     async signIn({ profile }) {
-      return (await resolveClientForEmail(profile?.email)) !== null;
+      return Boolean(profile?.email);
     },
   },
   secret: process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET,

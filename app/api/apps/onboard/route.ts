@@ -37,6 +37,20 @@ async function apiJson<T>(
   }
 }
 
+export async function GET(): Promise<Response> {
+  const session = await auth();
+  const email = session?.user?.email?.trim().toLowerCase();
+  if (!email) {
+    return Response.json({ authenticated: false, provisioned: false }, { status: 401 });
+  }
+  const client = await resolveClientForEmail(email);
+  return Response.json({
+    authenticated: true,
+    provisioned: Boolean(client),
+    email,
+  });
+}
+
 export async function POST(req: Request): Promise<Response> {
   const session = await auth();
   const email = session?.user?.email?.trim().toLowerCase();

@@ -1,16 +1,39 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { useSession, signIn } from "next-auth/react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { LogIn } from "lucide-react";
 import { MonolithLogo } from "@/components/MonolithLogo";
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const pathname = usePathname();
+  const router = useRouter();
+  const [accessChecked, setAccessChecked] = useState(false);
 
-  if (status === "loading") {
+  useEffect(() => {
+    if (status !== "authenticated") return;
+    let cancelled = false;
+    fetch("/api/apps/onboard", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled) return;
+        if (data && data.authenticated && !data.provisioned) {
+          router.replace("/unauthorized");
+          return;
+        }
+        setAccessChecked(true);
+      })
+      .catch(() => {
+        if (!cancelled) setAccessChecked(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [status, router]);
+
+  if (status === "loading" || (status === "authenticated" && !accessChecked)) {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-primary)]">
         <MonolithLogo size={48} />
