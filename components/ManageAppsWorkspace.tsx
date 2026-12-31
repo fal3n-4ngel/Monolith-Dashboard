@@ -14,8 +14,10 @@ import {
   KeyRound,
   Lock,
   Pencil,
+  Sparkles,
 } from "lucide-react";
 import { WorkspaceHeader } from "@/components/WorkspaceHeader";
+import { buildAgentIntegrationPrompt } from "@/lib/agent-prompt";
 
 type WorkspaceRole = "admin" | "elevated_viewer" | "viewer";
 
@@ -75,6 +77,7 @@ export function ManageAppsWorkspace() {
   const [confirmAction, setConfirmAction] = useState<ConfirmActionState | null>(null);
   const [confirmInput, setConfirmInput] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [copiedPromptAppId, setCopiedPromptAppId] = useState<string | null>(null);
   const [apiSynced, setApiSynced] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -184,6 +187,14 @@ export function ManageAppsWorkspace() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const copyAgentPrompt = async (appId: string, events?: Record<string, string[]>) => {
+    const prompt = buildAgentIntegrationPrompt({ appId, events });
+    await navigator.clipboard.writeText(prompt);
+    setCopiedPromptAppId(appId);
+    setNotice(`Copied AI agent integration prompt for "${appId}".`);
+    setTimeout(() => setCopiedPromptAppId((cur) => (cur === appId ? null : cur)), 2500);
   };
 
   const requestConfirm = (action: ConfirmActionState) => {
@@ -575,6 +586,21 @@ export function ManageAppsWorkspace() {
                 {copiedKey ? <Check className="w-3.5 h-3.5 text-emerald-700" /> : <Copy className="w-3.5 h-3.5" />}
                 <span>{copiedKey ? "Copied" : "Copy Key"}</span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const targetApp = apps.find((a) => a.id === issuedKey.appId);
+                  void copyAgentPrompt(issuedKey.appId, targetApp?.events);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#2B2B29] border border-[#3F3F3C] text-[#EFECE6] hover:bg-[#3A3A37] text-xs font-medium cursor-pointer shrink-0"
+              >
+                {copiedPromptAppId === issuedKey.appId ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Sparkles className="w-3.5 h-3.5 text-[var(--accent)]" />
+                )}
+                <span>{copiedPromptAppId === issuedKey.appId ? "Prompt Copied" : "Copy Agent Prompt"}</span>
+              </button>
             </div>
           </div>
         )}
@@ -639,6 +665,18 @@ export function ManageAppsWorkspace() {
                       </div>
                       <div className="flex items-center gap-1 shrink-0">
                         <span className="text-[11px] font-mono text-[#8C8982] mr-1">{count} users</span>
+                        <button
+                          type="button"
+                          onClick={() => void copyAgentPrompt(app.id, app.events)}
+                          className="p-1.5 rounded-full text-[#6F6D68] hover:text-[#181817] hover:bg-[#F2EFE9] transition-colors cursor-pointer"
+                          title="Copy AI agent integration prompt"
+                        >
+                          {copiedPromptAppId === app.id ? (
+                            <Check className="w-3.5 h-3.5 text-emerald-600" />
+                          ) : (
+                            <Sparkles className="w-3.5 h-3.5" />
+                          )}
+                        </button>
                         {canManage && (
                           <>
                             <button

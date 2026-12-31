@@ -20,7 +20,9 @@ import {
   ArrowLeft,
   Menu,
   X,
+  Sparkles,
 } from "lucide-react";
+import { buildAgentIntegrationPrompt } from "@/lib/agent-prompt";
 
 const MONOLITH_ENDPOINT = "https://monolith-postbacks.adithyakrishnan.com/api/v1/events/postback";
 const MCP_ENDPOINT = "https://monolith.adithyakrishnan.com/api/mcp";
@@ -46,11 +48,12 @@ const SECTIONS: DocSection[] = [
     eyebrow: "Onboarding Guide",
     title: "How to Add a New App",
     summary:
-      "The three-step path from an integration ticket to a shipped postback dispatcher.",
+      "The four-step path from registering an app in /apps to copying an integration prompt for your AI agent.",
     subsections: [
-      { id: "integration-ticket", title: "Submit an integration ticket" },
-      { id: "server-provisioning", title: "Enum & table provisioning" },
+      { id: "integration-ticket", title: "Register in Manage Apps" },
+      { id: "server-provisioning", title: "Assign roles & encryption" },
       { id: "postback-dispatcher", title: "Implement the dispatcher" },
+      { id: "agent-prompt", title: "Copy AI Agent Prompt" },
     ],
   },
   {
@@ -160,7 +163,22 @@ function SubHeading({ id, children }: { id: string; children: React.ReactNode })
 export function MonolithDocs() {
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [codeLanguage, setCodeLanguage] = useState<"typescript" | "curl" | "python">("typescript");
+  const [promptAppId, setPromptAppId] = useState("my-task-app");
+  const [promptDomain, setPromptDomain] = useState("usage");
+  const [promptEventsCsv, setPromptEventsCsv] = useState("ITEM_CREATED, ITEM_UPDATED, ITEM_DELETED");
   const [activeAnchor, setActiveAnchor] = useState<string>(ALL_ANCHORS[0]);
+
+  const agentPromptText = useMemo(() => {
+    const eventsList = promptEventsCsv
+      .split(",")
+      .map((s) => s.trim().toUpperCase())
+      .filter(Boolean);
+    const domain = promptDomain.trim().toLowerCase() || "usage";
+    return buildAgentIntegrationPrompt({
+      appId: promptAppId,
+      events: eventsList.length > 0 ? { [domain]: eventsList } : undefined,
+    });
+  }, [promptAppId, promptDomain, promptEventsCsv]);
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -457,6 +475,51 @@ def send_domain_event(event_type: str, user_id: str, user_email: str, payload: d
   }'`}
                 </pre>
               )}
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <SubHeading id="agent-prompt">
+                  <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+                  <span>Step 4 · Copy-Paste AI Agent Prompt</span>
+                </SubHeading>
+                <CopyButton
+                  text={agentPromptText}
+                  id="agent-prompt-copy"
+                  label="Copy Agent Prompt"
+                  copiedId={copiedCode}
+                  onCopy={copyToClipboard}
+                />
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                Customize your app ID and events below, then paste this prompt into your AI coding agent (Antigravity, Cursor, Claude Code, etc.) to wire up Monolith telemetry automatically.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <input
+                  type="text"
+                  value={promptAppId}
+                  onChange={(e) => setPromptAppId(e.target.value)}
+                  placeholder="app-id (e.g. billing-api)"
+                  className="px-3 py-2 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--text-primary)]"
+                />
+                <input
+                  type="text"
+                  value={promptDomain}
+                  onChange={(e) => setPromptDomain(e.target.value)}
+                  placeholder="domain (e.g. usage)"
+                  className="px-3 py-2 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--text-primary)]"
+                />
+                <input
+                  type="text"
+                  value={promptEventsCsv}
+                  onChange={(e) => setPromptEventsCsv(e.target.value)}
+                  placeholder="EVENT_1, EVENT_2"
+                  className="px-3 py-2 bg-[var(--bg-primary)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] focus:outline-none focus:border-[var(--text-primary)]"
+                />
+              </div>
+              <pre className="p-5 bg-[var(--bg-primary)] border border-[var(--border-subtle)] font-mono text-xs text-[var(--text-primary)] overflow-x-auto leading-relaxed whitespace-pre-wrap">
+                {agentPromptText}
+              </pre>
             </div>
           </DocSectionShell>
 
