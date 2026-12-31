@@ -1,5 +1,5 @@
 import { auth } from "@/lib/nextauth";
-import { resolveClientForEmail } from "@/lib/dashboard-clients";
+import { canDecryptPayloads, resolveClientForEmail } from "@/lib/dashboard-clients";
 
 const MONOLITH_API_URL = (
   process.env.MONOLITH_API_URL ||
@@ -11,6 +11,12 @@ export async function GET(): Promise<Response> {
   const session = await auth();
   const client = await resolveClientForEmail(session?.user?.email);
   if (!client) return Response.json({ error: "unauthorized" }, { status: 401 });
+  if (!canDecryptPayloads(client)) {
+    return Response.json(
+      { error: "forbidden", message: "Elevated Viewer or Admin role required to access reports" },
+      { status: 403 }
+    );
+  }
   if (!client.key) {
     return Response.json({ error: "server_misconfigured", message: "no Monolith key configured" }, { status: 500 });
   }
@@ -33,12 +39,25 @@ export async function GET(): Promise<Response> {
     });
   }
 
-  let data: Record<string, unknown> = {};
+  let data: { reports?: Array<{ id: string; needsCallerApp?: boolean; tags?: string[] }>; apps?: string[] } = {};
   try {
-    data = text ? JSON.parse(text) : {};
+    data = text ? (JSON.parse(text) as typeof data) : {};
   } catch {
     data = {};
   }
+
+  if (client.scope !== "all") {
+    const allowedReports = (data.reports ?? []).filter(
+      (r) => r.needsCallerApp && (!r.tags?.length || r.tags.includes(client.scope))
+    );
+    return Response.json({
+      ...data,
+      reports: allowedReports,
+      apps: [client.scope],
+      scope: client.scope,
+    });
+  }
+
   // Pass the caller's scope so the page knows whether to ask for `callerApp`.
   return Response.json({ ...data, scope: client.scope });
 }

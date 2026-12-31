@@ -53,6 +53,9 @@ export function ReportsWorkspace() {
       const res = await fetch("/api/reports");
       const raw = await res.text();
       const data = raw ? JSON.parse(raw) : null;
+      if (res.status === 403) {
+        throw new Error("Elevated Viewer or Admin role required to access BigQuery reports.");
+      }
       if (!res.ok || !data) throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
       const loaded: Report[] = Array.isArray(data.reports) ? data.reports : [];
       const appList: string[] = Array.isArray(data.apps) ? data.apps : [];

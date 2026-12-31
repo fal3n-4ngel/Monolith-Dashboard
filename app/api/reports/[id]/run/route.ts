@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { auth } from "@/lib/nextauth";
-import { resolveClientForEmail } from "@/lib/dashboard-clients";
+import { canDecryptPayloads, resolveClientForEmail } from "@/lib/dashboard-clients";
 import { postback } from "@/lib/postback";
 
 const MONOLITH_API_URL = (
@@ -18,8 +18,42 @@ export async function POST(
   const email = session?.user?.email ?? "";
   const client = await resolveClientForEmail(email);
   if (!client) return Response.json({ error: "unauthorized" }, { status: 401 });
+  if (!canDecryptPayloads(client)) {
+    return Response.json(
+      { error: "forbidden", message: "Elevated Viewer or Admin role required to run reports" },
+      { status: 403 }
+    );
+  }
   if (!client.key) {
     return Response.json({ error: "server_misconfigured", message: "no Monolith key configured" }, { status: 500 });
+  }
+
+  // Enforce per-app report allowlist when user is scoped to a single app
+  if (client.scope !== "all") {
+    try {
+      const catRes = await fetch(`${MONOLITH_API_URL}/api/v1/reports`, {
+        headers: { Authorization: `Bearer ${client.key}` },
+        cache: "no-store",
+      });
+      if (catRes.ok) {
+        const cat = (await catRes.json()) as {
+          reports?: Array<{ id: string; needsCallerApp?: boolean; tags?: string[] }>;
+        };
+        const target = (cat.reports ?? []).find((r) => r.id === id);
+        const allowed =
+          target &&
+          target.needsCallerApp &&
+          (!target.tags?.length || target.tags.includes(client.scope));
+        if (!allowed) {
+          return Response.json(
+            { error: "forbidden", message: `Report '${id}' is not permitted for scope '${client.scope}'` },
+            { status: 403 }
+          );
+        }
+      }
+    } catch {
+      return Response.json({ error: "upstream_unreachable" }, { status: 502 });
+    }
   }
 
   let body: Record<string, unknown>;

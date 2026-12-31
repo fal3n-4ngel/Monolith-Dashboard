@@ -8,28 +8,31 @@ import { Activity, BookOpen, FileSpreadsheet, GitFork, Layers, LogIn, LogOut } f
 import { MonolithLogo } from "@/components/MonolithLogo";
 
 const TABS = [
-  { href: "/audit", label: "Audit", desktopLabel: "Audit Log", icon: Activity, adminOnly: false },
-  { href: "/reports", label: "Reports", desktopLabel: "Reports", icon: FileSpreadsheet, adminOnly: false },
-  { href: "/apps", label: "Apps", desktopLabel: "Manage Apps", icon: Layers, adminOnly: true },
-  { href: "/docs", label: "Docs", desktopLabel: "Docs", icon: BookOpen, adminOnly: false },
-  { href: "/github", label: "GitHub", desktopLabel: "Tickets & GitHub", icon: GitFork, adminOnly: false },
-];
+  { href: "/audit", label: "Audit", desktopLabel: "Audit Log", icon: Activity, minRole: "viewer" },
+  { href: "/reports", label: "Reports", desktopLabel: "Reports", icon: FileSpreadsheet, minRole: "elevated_viewer" },
+  { href: "/apps", label: "Apps", desktopLabel: "Manage Apps", icon: Layers, minRole: "admin" },
+  { href: "/docs", label: "Docs", desktopLabel: "Docs", icon: BookOpen, minRole: "public" },
+  { href: "/github", label: "GitHub", desktopLabel: "Tickets & GitHub", icon: GitFork, minRole: "viewer" },
+] as const;
 
-function useIsAdmin(): boolean {
+function useRolePerms(): { isAdmin: boolean; canRunReports: boolean } {
   const { status } = useSession();
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [perms, setPerms] = useState({ isAdmin: false, canRunReports: false });
 
   useEffect(() => {
     if (status !== "authenticated") {
-      setIsAdmin(false);
+      setPerms({ isAdmin: false, canRunReports: false });
       return;
     }
     let cancelled = false;
     fetch("/api/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (!cancelled && d && typeof d.isAdmin === "boolean") {
-          setIsAdmin(d.isAdmin);
+        if (!cancelled && d) {
+          setPerms({
+            isAdmin: Boolean(d.isAdmin),
+            canRunReports: d.role === "admin" || d.role === "elevated_viewer",
+          });
         }
       })
       .catch(() => {});
@@ -38,14 +41,23 @@ function useIsAdmin(): boolean {
     };
   }, [status]);
 
-  return isAdmin;
+  return perms;
+}
+
+function canSeeTab(
+  minRole: (typeof TABS)[number]["minRole"],
+  perms: { isAdmin: boolean; canRunReports: boolean }
+): boolean {
+  if (minRole === "admin") return perms.isAdmin;
+  if (minRole === "elevated_viewer") return perms.canRunReports;
+  return true;
 }
 
 export function WorkspaceHeader({ actions }: { actions?: React.ReactNode }) {
   const pathname = usePathname();
   const { data: session, status } = useSession();
-  const isAdmin = useIsAdmin();
-  const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
+  const perms = useRolePerms();
+  const visibleTabs = TABS.filter((t) => canSeeTab(t.minRole, perms));
 
   const handleSignOut = () => {
     try {
@@ -133,8 +145,8 @@ export function WorkspaceHeader({ actions }: { actions?: React.ReactNode }) {
 
 export function MobileDock() {
   const pathname = usePathname();
-  const isAdmin = useIsAdmin();
-  const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
+  const perms = useRolePerms();
+  const visibleTabs = TABS.filter((t) => canSeeTab(t.minRole, perms));
   return (
     <nav
       aria-label="Mobile workspace navigation"
