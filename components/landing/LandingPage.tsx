@@ -29,30 +29,30 @@ const LEDGER_ROWS: LedgerRow[] = [
   { id: "sal", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "SALARY + ACCOUNT · PROFILE LOGS", target: "BQ", count: 4 },
   { id: "wat", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "WATCHLIST · MEDIA ACTIVITY", target: "BQ", count: 5 },
   { id: "chaya", group: "CHAYAKUDIKANPOOYALO", groupMeta: "2 TABLES", label: "ORDERS + SESSIONS · APP TELEMETRY", target: "BQ", count: 7 },
-  { id: "dash", group: "MONOLITH-DASHBOARD", groupMeta: "1 TABLE", label: "REPORT_RUN + MCP_QUERY · USAGE", target: "BQ", count: 8 },
-  { id: "next", group: "FUTURE APPS", groupMeta: "1 CONFIG", label: "APPS.JSON → AUTO-PROVISIONED", target: "ALL", count: 8 },
+  { id: "dash", group: "MONOLITH-DASHBOARD", groupMeta: "2 TABLES", label: "USAGE + ADMIN · REPORTS, MCP & KEYS", target: "BQ", count: 8 },
+  { id: "next", group: "FUTURE APPS", groupMeta: "UI + FIRESTORE", label: "MANAGE APPS → INSTANT KEY + BQ SYNC", target: "ALL", count: 8 },
 ];
 
 const CAPABILITIES = [
   {
     num: "001",
     title: "Fail-Closed Ingest",
-    body: "Events outside apps.json are rejected at the door. Payloads are bounded and sanitized before reaching BigQuery.",
+    body: "Events outside each app's Firestore & baseline allowlist are rejected at the door. New domains auto-provision BigQuery tables synchronously.",
   },
   {
     num: "002",
-    title: "One Unified Dataset",
-    body: "Every app's domain tables union into events.all_events — one place to query across your entire stack.",
+    title: "Per-App Envelope Encryption",
+    body: "Sensitive payloads are AES-GCM encrypted per app with HKDF keys wrapped under a master KEK — only Elevated Viewers & Admins can decrypt.",
   },
   {
     num: "003",
-    title: "Scoped Audit & Reports",
-    body: "Browse live event history or run parameterized BigQuery reports as CSV, isolated per signed-in identity.",
+    title: "Scoped Audit & RBAC",
+    body: "Assign Google users per-app scopes and roles (viewer, elevated_viewer, admin) in /apps, with parameterized BigQuery CSV reports.",
   },
   {
     num: "004",
     title: "Agent-Ready Over MCP",
-    body: "AI agents connect to /api/mcp with per-identity bearer scoping to query telemetry directly inside the IDE.",
+    body: "AI agents connect to /api/mcp with per-identity bearer scoping to query telemetry and inspect audit history directly inside the IDE.",
   },
 ];
 
@@ -273,7 +273,7 @@ function ReceiptCard({
 
   return (
     <div className="flex flex-col items-stretch w-full">
-      <div className="relative border border-dashed border-[#CFCBC0] bg-[#F7F5F0]/90 p-4 sm:p-6 font-mono">
+      <div className="relative rounded-xl border border-dashed border-[#CFCBC0] bg-[#FDFCFA]/95 p-4 sm:p-6 font-mono shadow-[0_12px_36px_rgba(24,24,23,0.06)]">
         <span className="absolute -top-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
         <span className="absolute -top-[9px] -right-[5px] text-xs text-[#9C9990] select-none">+</span>
         <span className="absolute -bottom-[9px] -left-[5px] text-xs text-[#9C9990] select-none">+</span>
@@ -281,7 +281,7 @@ function ReceiptCard({
 
         <div className="flex items-center justify-between text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6F6D68] pb-3 border-b border-dashed border-[#CFCBC0]">
           <span>SOURCE TABLES</span>
-          <span>→ EVENTS.ALL_EVENTS</span>
+          <span className="px-2 py-0.5 rounded bg-[#EFECE6] text-[#181817]">→ EVENTS.ALL_EVENTS</span>
         </div>
 
         <div className="divide-y divide-dashed divide-[#DCD8CE]">
@@ -302,7 +302,9 @@ function ReceiptCard({
                   >
                     <span className="truncate">{row.label}</span>
                     <span className="flex-1 border-b border-dotted border-current/25 min-w-[12px]" />
-                    <span className="shrink-0 tabular-nums">{row.target}</span>
+                    <span className="shrink-0 tabular-nums px-1.5 py-0.5 rounded bg-[#EFECE6]/80 text-[#181817] text-[9px] font-semibold">
+                      {row.target}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -524,7 +526,7 @@ function HeroToDatasetSequence() {
           >
             <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-[0.16em] text-[#6F6D68] border-b border-dashed border-[#CFCBC0] pb-3">
               <span>SPEC // AUDIT TELEMETRY</span>
-              <span>BIGQUERY · MCP · OIDC</span>
+              <span>BIGQUERY · FIRESTORE · MCP</span>
             </div>
             <div className="max-w-[500px] space-y-6 my-auto">
               <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[3px] bg-[#E3E0D8] font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#181817]">
@@ -836,7 +838,13 @@ export function LandingPage() {
             })}
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <Link
+              href="/docs"
+              className="sm:hidden inline-flex items-center font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6F6D68] hover:text-[#181817] transition-colors"
+            >
+              Docs
+            </Link>
             <Link
               href="/apps"
               className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6F6D68] hover:text-[#181817] transition-colors"
@@ -868,10 +876,23 @@ export function LandingPage() {
                 <br />
                 So you can ask across every app.
               </h2>
-              <p className="text-xs sm:text-sm text-[#A8A59E] leading-relaxed max-w-[460px]">
+              <p className="text-xs sm:text-sm text-[#A8A59E] leading-relaxed max-w-[480px]">
                 Apps fire-and-forget domain events to <code className="font-mono text-[#EFECE6]">monolith-api</code>.
-                Monolith owns the allowlist, BigQuery provisioning, CSV reports, and MCP tools.
+                Monolith manages the Firestore app &amp; role control plane, per-app envelope encryption,
+                BigQuery table provisioning, Discord alerts, CSV reports, and MCP tools.
               </p>
+
+              <div className="flex flex-wrap gap-2 pt-1 font-mono text-[10px] uppercase tracking-wider">
+                <span className="px-2.5 py-1 rounded bg-[#1F1F1D] border border-[#2E2E2B] text-[#D8D4CA]">
+                  UI Onboarding · /apps
+                </span>
+                <span className="px-2.5 py-1 rounded bg-[#1F1F1D] border border-[#2E2E2B] text-[#D8D4CA]">
+                  3-Tier RBAC
+                </span>
+                <span className="px-2.5 py-1 rounded bg-[#1F1F1D] border border-[#2E2E2B] text-[#D8D4CA]">
+                  Discord SEV-1 &amp; Admin Alerts
+                </span>
+              </div>
             </div>
 
             <AsciiSphereCanvas />
@@ -881,13 +902,13 @@ export function LandingPage() {
             {CAPABILITIES.map((cap) => (
               <div
                 key={cap.num}
-                className="p-4 rounded-[6px] border border-transparent hover:border-[#2E2E2B] hover:bg-[#1A1A18] transition-colors space-y-2"
+                className="p-5 rounded-xl border border-[#262623] bg-[#191917]/80 hover:border-[#3A3A35] hover:bg-[#1E1E1C] transition-colors space-y-2.5"
               >
-                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#A8A59E]">
+                <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#D8D4CA]">
                   <span className="text-[#F26522] mr-1.5">{cap.num} /</span>
                   {cap.title}
                 </div>
-                <p className="text-xs text-[#8A8780] leading-relaxed">{cap.body}</p>
+                <p className="text-xs text-[#9C9990] leading-relaxed">{cap.body}</p>
               </div>
             ))}
           </div>
@@ -954,6 +975,10 @@ export function LandingPage() {
               <Link href="/terms" className="hover:text-[#F26522] transition-colors w-fit">Terms of Service</Link>
             </div>
           </div>
+        </div>
+        <div className="max-w-[1320px] mx-auto mt-10 pt-5 border-t border-[#DCD8CE] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8982]">
+          <span>monolith.adithyakrishnan.com</span>
+          <span>Cloud Run · BigQuery · Firestore · Next.js</span>
         </div>
       </footer>
     </div>
