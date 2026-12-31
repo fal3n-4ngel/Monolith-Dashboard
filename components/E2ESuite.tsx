@@ -35,6 +35,33 @@ import {
   Key,
 } from "lucide-react";
 
+interface E2EResult {
+  name: string;
+  status: "pass" | "warning" | "fail" | "skipped";
+  message: string;
+  latencyMs?: number;
+}
+
+interface OpenApiEndpointDetail {
+  method: string;
+  path: string;
+  isConsequentialValid?: boolean;
+}
+
+interface E2ETestReport {
+  error?: string;
+  e2eResults?: E2EResult[];
+  openApiStatus?: {
+    valid?: boolean;
+    pathCount?: number;
+    endpointDetails?: OpenApiEndpointDetail[];
+  };
+  cspStatus?: {
+    allowed?: boolean;
+    details?: string;
+  };
+}
+
 function E2ESuiteContent() {
   const [apps, setApps] = useState<MonolithAppConfig[]>([]);
   const [activeAppId, setActiveAppId] = useState<string>("");
@@ -46,7 +73,7 @@ function E2ESuiteContent() {
 
   // Diagnostic Test Results State
   const [isRunningTests, setIsRunningTests] = useState<boolean>(false);
-  const [testReport, setTestReport] = useState<any | null>(null);
+  const [testReport, setTestReport] = useState<E2ETestReport | null>(null);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -120,10 +147,11 @@ function E2ESuiteContent() {
 
       const data = await res.json();
       setTestReport(data);
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
       setTestReport({
-        error: `Diagnostic test runner failure: ${err.message}`,
-        e2eResults: [{ name: "Test Execution", status: "fail", message: err.message }],
+        error: `Diagnostic test runner failure: ${message}`,
+        e2eResults: [{ name: "Test Execution", status: "fail", message }],
       });
     } finally {
       setIsRunningTests(false);
@@ -215,8 +243,8 @@ function E2ESuiteContent() {
     }
   };
 
-  const warningCount = testReport?.e2eResults?.filter((r: any) => r.status === "warning").length || 0;
-  const failCount = testReport?.e2eResults?.filter((r: any) => r.status === "fail").length || 0;
+  const warningCount = testReport?.e2eResults?.filter((r) => r.status === "warning").length || 0;
+  const failCount = testReport?.e2eResults?.filter((r) => r.status === "fail").length || 0;
 
   return (
     <div className="min-h-screen flex flex-col font-sans bg-[#FBFBFA] text-[#1A1A1A]">
@@ -375,7 +403,7 @@ function E2ESuiteContent() {
                   <div>
                     <div className="font-mono text-xs font-bold uppercase">E2E Assertions</div>
                     <div className="text-[11px] opacity-90">
-                      {testReport.e2eResults?.filter((r: any) => r.status === "pass").length} / {testReport.e2eResults?.length || 0} passed
+                      {testReport.e2eResults?.filter((r) => r.status === "pass").length} / {testReport.e2eResults?.length || 0} passed
                     </div>
                   </div>
                 </div>
@@ -410,7 +438,7 @@ function E2ESuiteContent() {
                 <div className="space-y-2">
                   <span className="font-mono text-xs font-bold text-stone-600 uppercase">Lifecycle Assertions</span>
                   <div className="space-y-2">
-                    {testReport.e2eResults?.map((res: any, idx: number) => (
+                    {testReport.e2eResults?.map((res, idx) => (
                       <div
                         key={idx}
                         className={`flex items-start justify-between gap-3 rounded-xl border p-3 text-xs ${
@@ -440,7 +468,7 @@ function E2ESuiteContent() {
                   </div>
                 </div>
 
-                {testReport.openApiStatus?.endpointDetails?.length > 0 && (
+                {testReport.openApiStatus?.endpointDetails && testReport.openApiStatus.endpointDetails.length > 0 && (
                   <div className="space-y-2">
                     <span className="font-mono text-xs font-bold text-stone-600 uppercase">
                       OpenAPI Endpoints ({testReport.openApiStatus.endpointDetails.length})
@@ -455,7 +483,7 @@ function E2ESuiteContent() {
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-stone-100 font-mono text-[11px]">
-                          {testReport.openApiStatus.endpointDetails.map((ep: any, i: number) => (
+                          {testReport.openApiStatus.endpointDetails.map((ep, i) => (
                             <tr key={i} className="hover:bg-stone-50/80">
                               <td className="p-2.5 font-bold">
                                 <span

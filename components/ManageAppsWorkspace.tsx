@@ -40,6 +40,15 @@ interface ManagedUser {
   hasCustomKey: boolean;
 }
 
+interface ConfirmActionState {
+  title: string;
+  message: string;
+  confirmLabel: string;
+  variant: "danger" | "default";
+  requireTypedText?: string;
+  onConfirm: () => Promise<void>;
+}
+
 const ROLE_META: Record<WorkspaceRole, { label: string; desc: string; badgeCls: string }> = {
   viewer: {
     label: "Normal Viewer",
@@ -63,6 +72,9 @@ export function ManageAppsWorkspace() {
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [forbidden, setForbidden] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<ConfirmActionState | null>(null);
+  const [confirmInput, setConfirmInput] = useState("");
+  const [confirming, setConfirming] = useState(false);
   const [apiSynced, setApiSynced] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -94,7 +106,9 @@ export function ManageAppsWorkspace() {
 
   // Per-app events editor
   const [editAppId, setEditAppId] = useState<string | null>(null);
-  const [editEventsText, setEditEventsText] = useState("");
+  const [editEventsMap, setEditEventsMap] = useState<Record<string, string[]>>({});
+  const [newEventByDomain, setNewEventByDomain] = useState<Record<string, string>>({});
+  const [newEditDomain, setNewEditDomain] = useState("");
   const [editReadback, setEditReadback] = useState(true);
 
   const load = useCallback(async () => {
@@ -169,6 +183,30 @@ export function ManageAppsWorkspace() {
       setError(err instanceof Error ? err.message : "Could not add app");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const requestConfirm = (action: ConfirmActionState) => {
+    setConfirmInput("");
+    setConfirmAction(action);
+  };
+
+  const executeConfirm = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!confirmAction) return;
+    if (
+      confirmAction.requireTypedText &&
+      confirmInput.trim() !== confirmAction.requireTypedText
+    ) {
+      return;
+    }
+    setConfirming(true);
+    try {
+      await confirmAction.onConfirm();
+      setConfirmAction(null);
+      setConfirmInput("");
+    } finally {
+      setConfirming(false);
     }
   };
 
@@ -278,13 +316,49 @@ export function ManageAppsWorkspace() {
       setEditAppId(null);
       return;
     }
-    const lines = Object.entries(app.events ?? {}).map(
-      ([domain, evs]) => `${domain}: ${evs.join(", ")}`
-    );
-    setEditEventsText(lines.join("\n"));
+    const copy: Record<string, string[]> = {};
+    for (const [domain, evs] of Object.entries(app.events ?? {})) {
+      copy[domain] = [...evs];
+    }
+    setEditEventsMap(copy);
+    setNewEventByDomain({});
+    setNewEditDomain("");
     setEditReadback(Boolean(app.hasReadback));
     setEditAppId(app.id);
     setEncAppId(null);
+  };
+
+  const addEventToDomain = (domain: string) => {
+    const raw = (newEventByDomain[domain] ?? "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
+    if (!raw) return;
+    setEditEventsMap((prev) => {
+      const cur = prev[domain] ?? [];
+      if (cur.includes(raw)) return prev;
+      return { ...prev, [domain]: [...cur, raw] };
+    });
+    setNewEventByDomain((prev) => ({ ...prev, [domain]: "" }));
+  };
+
+  const removeEventFromDomain = (domain: string, ev: string) => {
+    setEditEventsMap((prev) => ({
+      ...prev,
+      [domain]: (prev[domain] ?? []).filter((item) => item !== ev),
+    }));
+  };
+
+  const addDomainToEditor = () => {
+    const dom = newEditDomain.trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+    if (!dom) return;
+    setEditEventsMap((prev) => (prev[dom] ? prev : { ...prev, [dom]: [] }));
+    setNewEditDomain("");
+  };
+
+  const removeDomainFromEditor = (domain: string) => {
+    setEditEventsMap((prev) => {
+      const next = { ...prev };
+      delete next[domain];
+      return next;
+    });
   };
 
   const handleSaveEvents = async (e: React.FormEvent) => {
@@ -295,22 +369,8 @@ export function ManageAppsWorkspace() {
     setNotice(null);
     try {
       const events: Record<string, string[]> = {};
-      for (const rawLine of editEventsText.split("\n")) {
-        const line = rawLine.trim();
-        if (!line) continue;
-        const idx = line.indexOf(":");
-        if (idx <= 0) {
-          throw new Error(`Invalid line "${line}" — expected "domain: EVENT_1, EVENT_2"`);
-        }
-        const domain = line.slice(0, idx).trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
-        const evList = line
-          .slice(idx + 1)
-          .split(",")
-          .map((s) => s.trim().toUpperCase())
-          .filter(Boolean);
-        if (domain && evList.length) {
-          events[domain] = evList;
-        }
+      for (const [domain, evs] of Object.entries(editEventsMap)) {
+        if (evs.length > 0) events[domain] = evs;
       }
 
       const res = await fetch("/api/apps", {
@@ -585,7 +645,17 @@ export function ManageAppsWorkspace() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleRotateKey(app.id)}
+                              onClick={() =>
+                                requestConfirm({
+                                  title: `Rotate API Key for "${app.id}"`,
+                                  message:
+                                    "Rotating this key immediately revokes the current bearer token. Incoming audit events from this app will fail with 401 until you update MONOLITH_API_KEY in its environment.",
+                                  confirmLabel: "Rotate API Key",
+                                  variant: "danger",
+                                  requireTypedText: app.id,
+                                  onConfirm: () => handleRotateKey(app.id),
+                                })
+                              }
                               disabled={saving}
                               className="p-1.5 rounded-full text-[#6F6D68] hover:text-[#181817] hover:bg-[#F2EFE9] transition-colors cursor-pointer"
                               title="Issue or rotate API key"
@@ -594,7 +664,17 @@ export function ManageAppsWorkspace() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleDeleteApp(app.id)}
+                              onClick={() =>
+                                requestConfirm({
+                                  title: `Remove App "${app.id}"`,
+                                  message:
+                                    "This unregisters the app and revokes all active API keys. Existing BigQuery rows are preserved, but new events from this app will be rejected.",
+                                  confirmLabel: "Remove App",
+                                  variant: "danger",
+                                  requireTypedText: app.id,
+                                  onConfirm: () => handleDeleteApp(app.id),
+                                })
+                              }
                               disabled={saving}
                               className="p-1.5 rounded-full text-[#8C8982] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                               title="Remove app"
@@ -609,25 +689,121 @@ export function ManageAppsWorkspace() {
                     {canManage && editAppId === app.id && (
                       <form
                         onSubmit={handleSaveEvents}
-                        className="rounded-2xl bg-[#F7F5F0] border border-[#E5E2DA] p-3.5 space-y-2.5"
+                        className="rounded-2xl bg-[#F7F5F0] border border-[#E5E2DA] p-3.5 sm:p-4 space-y-3"
                       >
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#6F6D68]">
                             Domains &amp; Events ({app.id})
                           </span>
-                          <span className="text-[10px] font-mono text-[#8C8982]">
-                            One domain per line: domain: EVENT_1, EVENT_2
+                          <span className="text-[11px] font-mono text-[#8C8982]">
+                            {Object.keys(editEventsMap).length} domains
                           </span>
                         </div>
-                        <textarea
-                          rows={4}
-                          value={editEventsText}
-                          onChange={(e) => setEditEventsText(e.target.value)}
-                          placeholder={"usage: REPORT_RUN, MCP_QUERY\nexpenses: EXPENSE_CREATED, EXPENSE_UPDATED"}
-                          className="w-full px-3 py-2 rounded-xl bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
-                        />
-                        <div className="flex items-center justify-between gap-2">
-                          <label className="inline-flex items-center gap-1.5 text-xs text-[#4A4843] cursor-pointer">
+
+                        <div className="space-y-2.5">
+                          {Object.entries(editEventsMap).map(([domain, evs]) => (
+                            <div
+                              key={domain}
+                              className="rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] p-3 space-y-2.5"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xs font-mono font-semibold text-[#181817]">
+                                    {domain}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-[#8C8982]">
+                                    {evs.length} event{evs.length === 1 ? "" : "s"}
+                                  </span>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => removeDomainFromEditor(domain)}
+                                  className="text-[11px] text-[#8C8982] hover:text-rose-600 px-2 py-0.5 rounded-full hover:bg-rose-50 transition-colors cursor-pointer"
+                                >
+                                  Remove
+                                </button>
+                              </div>
+
+                              {evs.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {evs.map((ev) => (
+                                    <span
+                                      key={ev}
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F2EFE9] text-[#181817] text-[11px] font-mono"
+                                    >
+                                      <span>{ev}</span>
+                                      <button
+                                        type="button"
+                                        onClick={() => removeEventFromDomain(domain, ev)}
+                                        className="text-[#8C8982] hover:text-rose-600 leading-none cursor-pointer"
+                                        title={`Remove ${ev}`}
+                                      >
+                                        ×
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={newEventByDomain[domain] ?? ""}
+                                  onChange={(e) =>
+                                    setNewEventByDomain((prev) => ({
+                                      ...prev,
+                                      [domain]: e.target.value,
+                                    }))
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      addEventToDomain(domain);
+                                    }
+                                  }}
+                                  placeholder="NEW_EVENT_NAME"
+                                  className="flex-1 min-w-0 px-3 py-1.5 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => addEventToDomain(domain)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#EFECE6] hover:bg-[#E3E0D8] text-[#181817] text-xs font-medium cursor-pointer shrink-0"
+                                >
+                                  <Plus className="w-3 h-3" />
+                                  <span>Add</span>
+                                </button>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+
+                        {/* Add new domain */}
+                        <div className="flex items-center gap-2 pt-1">
+                          <input
+                            type="text"
+                            value={newEditDomain}
+                            onChange={(e) => setNewEditDomain(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                addDomainToEditor();
+                              }
+                            }}
+                            placeholder="Add domain (e.g. billing)"
+                            className="flex-1 min-w-0 px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
+                          />
+                          <button
+                            type="button"
+                            onClick={addDomainToEditor}
+                            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] hover:bg-[#EFECE6] text-[#181817] text-xs font-medium cursor-pointer shrink-0"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                            <span>Add Domain</span>
+                          </button>
+                        </div>
+
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-[#E5E2DA]">
+                          <label className="inline-flex items-center gap-2 text-xs text-[#4A4843] cursor-pointer">
                             <input
                               type="checkbox"
                               checked={editReadback}
@@ -639,7 +815,7 @@ export function ManageAppsWorkspace() {
                           <button
                             type="submit"
                             disabled={saving}
-                            className="px-4 py-1.5 rounded-full bg-[#181817] text-[#EFECE6] text-xs font-medium cursor-pointer disabled:opacity-50"
+                            className="w-full sm:w-auto px-5 py-2 rounded-full bg-[#181817] text-[#EFECE6] text-xs font-medium cursor-pointer disabled:opacity-50"
                           >
                             Save Events
                           </button>
@@ -680,7 +856,15 @@ export function ManageAppsWorkspace() {
                                 <span>{k.label}</span>
                                 <button
                                   type="button"
-                                  onClick={() => handleDeleteEncryptionKey(app.id, k.id)}
+                                  onClick={() =>
+                                    requestConfirm({
+                                      title: `Remove Encryption Key "${k.label}"`,
+                                      message: `Remove payload encryption key "${k.label}" from "${app.id}"? Payloads encrypted with this key will no longer decrypt in the dashboard.`,
+                                      confirmLabel: "Remove Key",
+                                      variant: "danger",
+                                      onConfirm: () => handleDeleteEncryptionKey(app.id, k.id),
+                                    })
+                                  }
                                   className="text-[#8C8982] hover:text-rose-600 cursor-pointer"
                                   title="Remove key"
                                 >
@@ -922,9 +1106,17 @@ export function ManageAppsWorkspace() {
                         <select
                           aria-label={`Scope for ${u.email}`}
                           value={u.scope}
-                          onChange={(e) =>
-                            handleUpdateUser(u.email, { scope: e.target.value, role: u.role })
-                          }
+                          onChange={(e) => {
+                            const nextScope = e.target.value;
+                            if (nextScope === u.scope) return;
+                            requestConfirm({
+                              title: "Change User Scope",
+                              message: `Update "${u.email}" scope from "${u.scope}" to "${nextScope}" (role: ${u.role})?`,
+                              confirmLabel: "Update Scope",
+                              variant: "default",
+                              onConfirm: () => handleUpdateUser(u.email, { scope: nextScope, role: u.role }),
+                            });
+                          }}
                           disabled={saving}
                           className="px-3 py-1.5 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs cursor-pointer"
                         >
@@ -938,12 +1130,21 @@ export function ManageAppsWorkspace() {
                         <select
                           aria-label={`Role for ${u.email}`}
                           value={u.role}
-                          onChange={(e) =>
-                            handleUpdateUser(u.email, {
-                              scope: u.scope,
-                              role: e.target.value as WorkspaceRole,
-                            })
-                          }
+                          onChange={(e) => {
+                            const nextRole = e.target.value as WorkspaceRole;
+                            if (nextRole === u.role) return;
+                            requestConfirm({
+                              title: "Change User Role",
+                              message: `Update "${u.email}" role from "${u.role}" to "${nextRole}" (scope: ${u.scope})?`,
+                              confirmLabel: "Update Role",
+                              variant: "default",
+                              onConfirm: () =>
+                                handleUpdateUser(u.email, {
+                                  scope: u.scope,
+                                  role: nextRole,
+                                }),
+                            });
+                          }}
                           disabled={saving}
                           className="px-3 py-1.5 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs cursor-pointer"
                         >
@@ -953,7 +1154,15 @@ export function ManageAppsWorkspace() {
                         </select>
                         <button
                           type="button"
-                          onClick={() => handleRemoveUser(u.email)}
+                          onClick={() =>
+                            requestConfirm({
+                              title: "Remove User Access",
+                              message: `Revoke Monolith dashboard access for "${u.email}"? They will no longer be able to view audit logs or run reports.`,
+                              confirmLabel: "Remove User",
+                              variant: "danger",
+                              onConfirm: () => handleRemoveUser(u.email),
+                            })
+                          }
                           disabled={saving}
                           className="p-1.5 rounded-full text-[#8C8982] hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                           title="Remove user"
@@ -971,6 +1180,85 @@ export function ManageAppsWorkspace() {
         </>
         )}
       </main>
+
+      {confirmAction && (
+        <div
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#181817]/40 backdrop-blur-[2px] p-0 sm:p-4"
+          onClick={() => {
+            if (!confirming) {
+              setConfirmAction(null);
+              setConfirmInput("");
+            }
+          }}
+        >
+          <form
+            onSubmit={executeConfirm}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] shadow-2xl p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-start gap-3">
+              <div
+                className={`p-2 rounded-full shrink-0 ${
+                  confirmAction.variant === "danger"
+                    ? "bg-rose-50 text-rose-600 border border-rose-200"
+                    : "bg-[#F2EFE9] text-[#181817] border border-[#E5E2DA]"
+                }`}
+              >
+                <AlertTriangle className="w-4 h-4" />
+              </div>
+              <div className="min-w-0 space-y-1">
+                <h3 className="text-sm font-semibold text-[#181817]">{confirmAction.title}</h3>
+                <p className="text-xs text-[#6F6D68] leading-relaxed">{confirmAction.message}</p>
+              </div>
+            </div>
+
+            {confirmAction.requireTypedText && (
+              <div className="space-y-1.5">
+                <label className="block text-[11px] font-mono text-[#4A4843]">
+                  Type <span className="font-bold text-[#181817]">{confirmAction.requireTypedText}</span> to confirm
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={confirmInput}
+                  onChange={(e) => setConfirmInput(e.target.value)}
+                  placeholder={confirmAction.requireTypedText}
+                  className="w-full px-3.5 py-2 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
+                />
+              </div>
+            )}
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+              <button
+                type="button"
+                disabled={confirming}
+                onClick={() => {
+                  setConfirmAction(null);
+                  setConfirmInput("");
+                }}
+                className="w-full sm:w-auto px-4 py-2 rounded-full border border-[#E5E2DA] bg-[#FDFCFA] text-xs font-medium text-[#4A4843] hover:bg-[#F2EFE9] cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={
+                  confirming ||
+                  (Boolean(confirmAction.requireTypedText) &&
+                    confirmInput.trim() !== confirmAction.requireTypedText)
+                }
+                className={`w-full sm:w-auto px-5 py-2 rounded-full text-xs font-medium cursor-pointer disabled:opacity-40 transition-colors ${
+                  confirmAction.variant === "danger"
+                    ? "bg-rose-600 text-white hover:bg-rose-700"
+                    : "bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29]"
+                }`}
+              >
+                {confirming ? "Working..." : confirmAction.confirmLabel}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }
