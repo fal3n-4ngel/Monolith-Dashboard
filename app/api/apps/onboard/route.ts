@@ -153,7 +153,7 @@ export async function POST(req: Request): Promise<Response> {
   const userRes = await apiJson<{ detail?: string; message?: string }>("/api/v1/admin/users", bearer, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, scope: id, role: "elevated_viewer" }),
+    body: JSON.stringify({ email, scope: id, role: "admin" }),
   });
   if (!userRes.ok) {
     return Response.json(
@@ -174,7 +174,7 @@ export async function POST(req: Request): Promise<Response> {
       eventType: "USER_UPDATED",
       email,
       entityId: email,
-      payload: { targetEmail: email, scope: id, role: "elevated_viewer", selfOnboarded: true },
+      payload: { targetEmail: email, scope: id, role: "admin", selfOnboarded: true },
     }),
   ]);
 

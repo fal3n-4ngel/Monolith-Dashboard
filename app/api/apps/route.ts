@@ -21,6 +21,11 @@ function isAdmin(role?: WorkspaceRole, scope?: string): boolean {
   return effective === "admin";
 }
 
+function canManageApp(current: { role?: WorkspaceRole; scope: string }, targetAppId: string): boolean {
+  if (!isAdmin(current.role, current.scope)) return false;
+  return current.scope === "all" || current.scope.toLowerCase() === targetAppId.toLowerCase();
+}
+
 async function apiJson<T>(path: string, key: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T | null }> {
   try {
     const res = await fetch(`${MONOLITH_API_URL}${path}`, {
@@ -45,6 +50,7 @@ export async function GET(): Promise<Response> {
   if (!current) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   const admin = isAdmin(current.role, current.scope);
+  const globalAdmin = admin && current.scope === "all";
   const bearer = ownerKey();
 
   const [appsRes, usersRes, encRes] = bearer
@@ -90,7 +96,7 @@ export async function GET(): Promise<Response> {
   const encByApp = admin ? encRes.data?.encryption ?? {} : {};
   const sourceApps = appsRes.ok && Array.isArray(appsRes.data?.apps) ? appsRes.data.apps : DEFAULT_APPS;
   const visibleSourceApps =
-    admin || current.scope === "all"
+    globalAdmin || current.scope === "all"
       ? sourceApps
       : sourceApps.filter((a) => a.id.toLowerCase() === current.scope.toLowerCase());
 
@@ -120,7 +126,7 @@ export async function GET(): Promise<Response> {
   // Merge Firestore users with env-var owner/static overrides (admins see all; others see only themselves)
   const selfEmail = (session?.user?.email ?? "").trim().toLowerCase();
   const userMap = new Map<string, { email: string; scope: string; role: WorkspaceRole }>();
-  if (admin) {
+  if (globalAdmin) {
     for (const [email, c] of Object.entries(listEnvClients())) {
       userMap.set(email, {
         email,
@@ -129,6 +135,16 @@ export async function GET(): Promise<Response> {
       });
     }
     for (const u of usersRes.data?.users ?? []) {
+      const norm = u.email.trim().toLowerCase();
+      userMap.set(norm, {
+        email: norm,
+        scope: u.scope,
+        role: normalizeRole(u.role, "viewer"),
+      });
+    }
+  } else if (admin) {
+    for (const u of usersRes.data?.users ?? []) {
+      if (u.scope.trim().toLowerCase() !== current.scope.toLowerCase()) continue;
       const norm = u.email.trim().toLowerCase();
       userMap.set(norm, {
         email: norm,
@@ -148,6 +164,7 @@ export async function GET(): Promise<Response> {
     apps,
     users: Array.from(userMap.values()),
     canManage: admin,
+    isGlobalAdmin: globalAdmin,
     apiSynced: appsRes.ok,
   });
 }
@@ -172,6 +189,9 @@ export async function POST(req: Request): Promise<Response> {
   const kind = body.kind;
 
   if (kind === "app") {
+    if (current.scope !== "all") {
+      return Response.json({ error: "Only global admins can register additional apps" }, { status: 403 });
+    }
     const id = String(body.id ?? "")
       .trim()
       .toLowerCase()
@@ -214,6 +234,9 @@ export async function POST(req: Request): Promise<Response> {
   if (kind === "rotate-key") {
     const id = String(body.id ?? "").trim().toLowerCase();
     if (!id) return Response.json({ error: "App ID is required" }, { status: 400 });
+    if (!canManageApp(current, id)) {
+      return Response.json({ error: "forbidden", message: "You can only manage your scoped app" }, { status: 403 });
+    }
     const res = await apiJson<{ apiKey?: string; keyPrefix?: string; detail?: string; message?: string }>(
       `/api/v1/admin/apps/${encodeURIComponent(id)}/rotate-key`,
       bearer,
@@ -242,6 +265,9 @@ export async function POST(req: Request): Promise<Response> {
     const hkdfInfo = String(body.hkdfInfo ?? "").trim() || undefined;
     if (!appId || !secret) {
       return Response.json({ error: "App ID and encryption secret are required" }, { status: 400 });
+    }
+    if (!canManageApp(current, appId)) {
+      return Response.json({ error: "forbidden", message: "You can only manage your scoped app" }, { status: 403 });
     }
     const res = await apiJson<{ detail?: string; message?: string }>(
       `/api/v1/admin/apps/${encodeURIComponent(appId)}/encryption`,
@@ -274,50 +300,16 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   if (kind === "user") {
-    const kind = body.kind;
-  if (kind === "update-app") {
-    const id = String(body.id ?? "").trim().toLowerCase();
-    if (!id) return Response.json({ error: "App ID is required" }, { status: 400 });
-    const events =
-      body.events && typeof body.events === "object"
-        ? (body.events as Record<string, string[]>)
-        : {};
-    const hasReadback = Boolean(body.hasReadback);
-    const readbackReports = Array.isArray(body.readbackReports)
-      ? body.readbackReports.map(String)
-      : ["audit-log", "daily-volume"];
-
-    const res = await apiJson<{ detail?: string; message?: string }>(
-      `/api/v1/admin/apps/${encodeURIComponent(id)}`,
-      bearer,
-      {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, events, hasReadback, readbackReports }),
-      }
-    );
-    if (!res.ok) {
-      return Response.json(
-        { error: res.data?.detail || res.data?.message || `monolith-api HTTP ${res.status}` },
-        { status: res.status }
-      );
-    }
-    await postback({
-      eventType: "APP_UPDATED",
-      email: actorEmail,
-      entityId: id,
-      payload: { appId: id, hasReadback, domains: Object.keys(events) },
-    });
-    return Response.json({ ok: true });
-  }
-
-  const email = String(body.email ?? "").trim().toLowerCase();
+    const email = String(body.email ?? "").trim().toLowerCase();
     const scope = String(body.scope ?? "").trim();
     const role = normalizeRole(body.role, "viewer");
     if (!email || !email.includes("@")) {
       return Response.json({ error: "Valid email is required" }, { status: 400 });
     }
     if (!scope) return Response.json({ error: "App scope is required" }, { status: 400 });
+    if (current.scope !== "all" && scope.toLowerCase() !== current.scope.toLowerCase()) {
+      return Response.json({ error: "forbidden", message: "You can only assign users to your scoped app" }, { status: 403 });
+    }
 
     const res = await apiJson<{ detail?: string; message?: string }>("/api/v1/admin/users", bearer, {
       method: "POST",
@@ -364,6 +356,9 @@ export async function PATCH(req: Request): Promise<Response> {
   if (kind === "update-app") {
     const id = String(body.id ?? "").trim().toLowerCase();
     if (!id) return Response.json({ error: "App ID is required" }, { status: 400 });
+    if (!canManageApp(current, id)) {
+      return Response.json({ error: "forbidden", message: "You can only manage your scoped app" }, { status: 403 });
+    }
     const events =
       body.events && typeof body.events === "object"
         ? (body.events as Record<string, string[]>)
@@ -410,6 +405,15 @@ export async function PATCH(req: Request): Promise<Response> {
       ? normalizeRole(body.role, "viewer")
       : normalizeRole(existing?.role, "viewer");
 
+  if (current.scope !== "all") {
+    if (
+      (existing && existing.scope.toLowerCase() !== current.scope.toLowerCase()) ||
+      scope.toLowerCase() !== current.scope.toLowerCase()
+    ) {
+      return Response.json({ error: "forbidden", message: "You can only manage users in your scoped app" }, { status: 403 });
+    }
+  }
+
   const res = await apiJson<{ detail?: string; message?: string }>("/api/v1/admin/users", bearer, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -447,6 +451,9 @@ export async function DELETE(req: Request): Promise<Response> {
   if (kind === "app") {
     const id = searchParams.get("id")?.trim().toLowerCase();
     if (!id) return Response.json({ error: "App id required" }, { status: 400 });
+    if (!canManageApp(current, id)) {
+      return Response.json({ error: "forbidden", message: "You can only manage your scoped app" }, { status: 403 });
+    }
     const res = await apiJson<{ detail?: string; message?: string }>(
       `/api/v1/admin/apps/${encodeURIComponent(id)}`,
       bearer,
@@ -471,6 +478,9 @@ export async function DELETE(req: Request): Promise<Response> {
     const appId = searchParams.get("appId")?.trim().toLowerCase();
     const keyId = searchParams.get("keyId")?.trim();
     if (!appId || !keyId) return Response.json({ error: "appId and keyId required" }, { status: 400 });
+    if (!canManageApp(current, appId)) {
+      return Response.json({ error: "forbidden", message: "You can only manage your scoped app" }, { status: 403 });
+    }
     const res = await apiJson(
       `/api/v1/admin/apps/${encodeURIComponent(appId)}/encryption/${encodeURIComponent(keyId)}`,
       bearer,
@@ -492,6 +502,12 @@ export async function DELETE(req: Request): Promise<Response> {
     if (!email) return Response.json({ error: "Email required" }, { status: 400 });
     if (email === session?.user?.email?.trim().toLowerCase()) {
       return Response.json({ error: "Cannot remove your own admin access" }, { status: 400 });
+    }
+    if (current.scope !== "all") {
+      const target = await resolveClientForEmail(email);
+      if (!target || target.scope.toLowerCase() !== current.scope.toLowerCase()) {
+        return Response.json({ error: "forbidden", message: "You can only remove users in your scoped app" }, { status: 403 });
+      }
     }
     const res = await apiJson(`/api/v1/admin/users?email=${encodeURIComponent(email)}`, bearer, {
       method: "DELETE",

@@ -73,6 +73,7 @@ export function ManageAppsWorkspace() {
   const [apps, setApps] = useState<ManagedApp[]>([]);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [canManage, setCanManage] = useState(false);
+  const [isGlobalAdmin, setIsGlobalAdmin] = useState(false);
   const [forbidden, setForbidden] = useState(false);
   const [confirmAction, setConfirmAction] = useState<ConfirmActionState | null>(null);
   const [confirmInput, setConfirmInput] = useState("");
@@ -125,10 +126,15 @@ export function ManageAppsWorkspace() {
       }
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
-      setApps(Array.isArray(data.apps) ? data.apps : []);
+      const loadedApps: ManagedApp[] = Array.isArray(data.apps) ? data.apps : [];
+      setApps(loadedApps);
       setUsers(Array.isArray(data.users) ? data.users : []);
       setCanManage(Boolean(data.canManage));
+      setIsGlobalAdmin(Boolean(data.isGlobalAdmin));
       setApiSynced(data.apiSynced !== false);
+      if (loadedApps.length > 0 && !loadedApps.some((a) => a.id === newScope)) {
+        setNewScope(loadedApps[0].id);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load apps");
     } finally {
@@ -985,7 +991,7 @@ export function ManageAppsWorkspace() {
               })}
             </div>
 
-            {canManage && (
+            {canManage && isGlobalAdmin && (
               <form onSubmit={handleAddApp} className="p-4 sm:p-5 border-t border-[#EFECE6] bg-[#F7F5F0]/60 space-y-3">
                 <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#8C8982]">
                   Add New App
@@ -1109,7 +1115,7 @@ export function ManageAppsWorkspace() {
                     onChange={(e) => setNewScope(e.target.value)}
                     className="px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs focus:outline-none focus:border-[#181817] cursor-pointer"
                   >
-                    <option value="all">All Apps (all)</option>
+                    {isGlobalAdmin && <option value="all">All Apps (all)</option>}
                     {apps.map((a) => (
                       <option key={a.id} value={a.id}>
                         {a.id}
@@ -1183,7 +1189,7 @@ export function ManageAppsWorkspace() {
                           disabled={saving}
                           className="px-3 py-1.5 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs cursor-pointer"
                         >
-                          <option value="all">all</option>
+                          {isGlobalAdmin && <option value="all">all</option>}
                           {apps.map((a) => (
                             <option key={a.id} value={a.id}>
                               {a.id}

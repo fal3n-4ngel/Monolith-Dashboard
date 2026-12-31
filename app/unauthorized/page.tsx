@@ -98,8 +98,7 @@ export default function UnauthorizedPage() {
                 App &ldquo;{provisioned.id}&rdquo; is ready.
               </h1>
               <p className="text-xs text-[#6F6D68] leading-relaxed">
-                Your Google account has been assigned as an{" "}
-                <strong className="text-[#181817]">Elevated Viewer</strong> for{" "}
+                Your Google account has been assigned as <strong className="text-[#181817]">Admin</strong> for{" "}
                 <code className="font-mono text-[#181817]">{provisioned.id}</code>. Copy your API
                 key now — it is shown once.
               </p>
@@ -148,13 +147,21 @@ export default function UnauthorizedPage() {
               </div>
             )}
 
-            <Link
-              href="/audit"
-              className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] text-xs font-medium transition-colors"
-            >
-              <span>Open Audit Log</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Link
+                href="/audit"
+                className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#181817] text-[#EFECE6] hover:bg-[#2B2B29] text-xs font-medium transition-colors"
+              >
+                <span>Open Audit Log</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                href="/apps"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full border border-[#E5E2DA] bg-[#F7F5F0] text-[#181817] hover:bg-[#EFECE6] text-xs font-medium transition-colors"
+              >
+                <span>Manage App</span>
+              </Link>
+            </div>
           </div>
         ) : (
           <>
