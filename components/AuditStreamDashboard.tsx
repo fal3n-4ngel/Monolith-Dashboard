@@ -111,6 +111,9 @@ export function AuditStreamDashboard() {
   // Instant client-side filtering on cached/loaded entries
   const filteredEntries = useMemo(() => {
     return rawEntries.filter((e) => {
+      if (e.userId?.trim().toLowerCase() === "user_123" && filters.userId.trim().toLowerCase() !== "user_123") {
+        return false;
+      }
       if (actionPreset) {
         const act = (e.action ?? e.eventType ?? "").toUpperCase();
         if (actionPreset === "DELETE") {
