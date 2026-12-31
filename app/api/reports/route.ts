@@ -1,5 +1,5 @@
 import { auth } from "@/lib/nextauth";
-import { canDecryptPayloads, resolveClientForEmail } from "@/lib/dashboard-clients";
+import { canDecryptPayloads, parseScopes, resolveClientForEmail } from "@/lib/dashboard-clients";
 
 const MONOLITH_API_URL = (
   process.env.MONOLITH_API_URL ||
@@ -46,14 +46,15 @@ export async function GET(): Promise<Response> {
     data = {};
   }
 
-  if (client.scope !== "all") {
+  const scopes = parseScopes(client.scope);
+  if (!scopes.includes("all")) {
     const allowedReports = (data.reports ?? []).filter(
-      (r) => r.needsCallerApp && (!r.tags?.length || r.tags.includes(client.scope))
+      (r) => r.needsCallerApp && (!r.tags?.length || r.tags.some((t) => scopes.includes(t.toLowerCase())))
     );
     return Response.json({
       ...data,
       reports: allowedReports,
-      apps: [client.scope],
+      apps: scopes,
       scope: client.scope,
     });
   }

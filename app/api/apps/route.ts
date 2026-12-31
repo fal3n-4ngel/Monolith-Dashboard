@@ -1,9 +1,11 @@
 import { auth } from "@/lib/nextauth";
 import {
+  hasAppScope,
   invalidateClientCache,
   listEnvClients,
   normalizeRole,
   ownerKey,
+  parseScopes,
   resolveClientForEmail,
   type WorkspaceRole,
 } from "@/lib/dashboard-clients";
@@ -23,7 +25,7 @@ function isAdmin(role?: WorkspaceRole, scope?: string): boolean {
 
 function canManageApp(current: { role?: WorkspaceRole; scope: string }, targetAppId: string): boolean {
   if (!isAdmin(current.role, current.scope)) return false;
-  return current.scope === "all" || current.scope.toLowerCase() === targetAppId.toLowerCase();
+  return hasAppScope(current.scope, targetAppId);
 }
 
 async function apiJson<T>(path: string, key: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T | null }> {
@@ -50,7 +52,7 @@ export async function GET(): Promise<Response> {
   if (!current) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   const admin = isAdmin(current.role, current.scope);
-  const globalAdmin = admin && current.scope === "all";
+  const globalAdmin = admin && parseScopes(current.scope).includes("all");
   const bearer = ownerKey();
 
   const [appsRes, usersRes, encRes] = bearer
@@ -96,9 +98,9 @@ export async function GET(): Promise<Response> {
   const encByApp = admin ? encRes.data?.encryption ?? {} : {};
   const sourceApps = appsRes.ok && Array.isArray(appsRes.data?.apps) ? appsRes.data.apps : DEFAULT_APPS;
   const visibleSourceApps =
-    globalAdmin || current.scope === "all"
+    globalAdmin
       ? sourceApps
-      : sourceApps.filter((a) => a.id.toLowerCase() === current.scope.toLowerCase());
+      : sourceApps.filter((a) => hasAppScope(current.scope, a.id));
 
   const apps = visibleSourceApps.map((a) => {
     const enc = encByApp[a.id.toLowerCase()];
@@ -143,8 +145,11 @@ export async function GET(): Promise<Response> {
       });
     }
   } else if (admin) {
+    const adminScopes = parseScopes(current.scope);
     for (const u of usersRes.data?.users ?? []) {
-      if (u.scope.trim().toLowerCase() !== current.scope.toLowerCase()) continue;
+      const targetScopes = parseScopes(u.scope);
+      if (targetScopes.includes("all")) continue;
+      if (!targetScopes.some((s) => adminScopes.includes(s))) continue;
       const norm = u.email.trim().toLowerCase();
       userMap.set(norm, {
         email: norm,
@@ -307,8 +312,16 @@ export async function POST(req: Request): Promise<Response> {
       return Response.json({ error: "Valid email is required" }, { status: 400 });
     }
     if (!scope) return Response.json({ error: "App scope is required" }, { status: 400 });
-    if (current.scope !== "all" && scope.toLowerCase() !== current.scope.toLowerCase()) {
-      return Response.json({ error: "forbidden", message: "You can only assign users to your scoped app" }, { status: 403 });
+    if (!parseScopes(current.scope).includes("all")) {
+      const requestedScopes = parseScopes(scope);
+      const allowedScopes = parseScopes(current.scope);
+      if (
+        requestedScopes.length === 0 ||
+        requestedScopes.includes("all") ||
+        !requestedScopes.every((s) => allowedScopes.includes(s))
+      ) {
+        return Response.json({ error: "forbidden", message: "You can only assign users to your scoped apps" }, { status: 403 });
+      }
     }
 
     const res = await apiJson<{ detail?: string; message?: string }>("/api/v1/admin/users", bearer, {
@@ -405,12 +418,17 @@ export async function PATCH(req: Request): Promise<Response> {
       ? normalizeRole(body.role, "viewer")
       : normalizeRole(existing?.role, "viewer");
 
-  if (current.scope !== "all") {
+  if (!parseScopes(current.scope).includes("all")) {
+    const allowedScopes = parseScopes(current.scope);
+    const existingScopes = existing ? parseScopes(existing.scope) : [];
+    const nextScopes = parseScopes(scope);
     if (
-      (existing && existing.scope.toLowerCase() !== current.scope.toLowerCase()) ||
-      scope.toLowerCase() !== current.scope.toLowerCase()
+      (existing && (existingScopes.includes("all") || !existingScopes.some((s) => allowedScopes.includes(s)))) ||
+      nextScopes.length === 0 ||
+      nextScopes.includes("all") ||
+      !nextScopes.every((s) => allowedScopes.includes(s))
     ) {
-      return Response.json({ error: "forbidden", message: "You can only manage users in your scoped app" }, { status: 403 });
+      return Response.json({ error: "forbidden", message: "You can only manage users in your scoped apps" }, { status: 403 });
     }
   }
 
@@ -503,10 +521,12 @@ export async function DELETE(req: Request): Promise<Response> {
     if (email === session?.user?.email?.trim().toLowerCase()) {
       return Response.json({ error: "Cannot remove your own admin access" }, { status: 400 });
     }
-    if (current.scope !== "all") {
+    if (!parseScopes(current.scope).includes("all")) {
       const target = await resolveClientForEmail(email);
-      if (!target || target.scope.toLowerCase() !== current.scope.toLowerCase()) {
-        return Response.json({ error: "forbidden", message: "You can only remove users in your scoped app" }, { status: 403 });
+      const allowedScopes = parseScopes(current.scope);
+      const targetScopes = target ? parseScopes(target.scope) : [];
+      if (!target || targetScopes.includes("all") || !targetScopes.some((s) => allowedScopes.includes(s))) {
+        return Response.json({ error: "forbidden", message: "You can only remove users in your scoped apps" }, { status: 403 });
       }
     }
     const res = await apiJson(`/api/v1/admin/users?email=${encodeURIComponent(email)}`, bearer, {

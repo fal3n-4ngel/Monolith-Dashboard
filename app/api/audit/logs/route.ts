@@ -1,5 +1,11 @@
 import { auth } from "@/lib/nextauth";
-import { canDecryptPayloads, fetchRemoteEncryptionMap, resolveClientForEmail } from "@/lib/dashboard-clients";
+import {
+  canDecryptPayloads,
+  fetchRemoteEncryptionMap,
+  hasAppScope,
+  parseScopes,
+  resolveClientForEmail,
+} from "@/lib/dashboard-clients";
 import { decryptAuditLogResponse } from "@/lib/audit-decrypt";
 
 const MONOLITH_API_URL = (
@@ -30,14 +36,26 @@ export async function GET(req: Request): Promise<Response> {
     }
   }
 
-  if (client.scope === "all") {
+  const scopes = parseScopes(client.scope);
+  if (scopes.includes("all")) {
     const requested = incoming.searchParams.get("sourceApp");
     if (requested) {
       upstream.searchParams.set("sourceApp", requested);
       isFiltered = true;
     }
+  } else if (scopes.length === 1) {
+    upstream.searchParams.set("sourceApp", scopes[0]);
   } else {
-    upstream.searchParams.set("sourceApp", client.scope);
+    const requested = incoming.searchParams.get("sourceApp");
+    if (requested) {
+      if (!hasAppScope(client.scope, requested)) {
+        return Response.json({ error: "forbidden" }, { status: 403 });
+      }
+      upstream.searchParams.set("sourceApp", requested);
+      isFiltered = true;
+    } else if (scopes[0]) {
+      upstream.searchParams.set("sourceApp", scopes[0]);
+    }
   }
 
   const forceFresh = incoming.searchParams.get("refresh") === "true";

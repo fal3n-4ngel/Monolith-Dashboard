@@ -159,18 +159,28 @@ export function ManageAppsWorkspace() {
         .filter(Boolean);
       const events = eventList.length ? { [domain]: eventList } : {};
 
-      const res = await fetch("/api/apps", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          kind: "app",
-          id: newAppId,
-          name: newAppName || newAppId,
-          description: newAppDesc,
-          events,
-          hasReadback: newHasReadback,
-        }),
-      });
+      const res = isGlobalAdmin
+        ? await fetch("/api/apps", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              kind: "app",
+              id: newAppId,
+              name: newAppName || newAppId,
+              description: newAppDesc,
+              events,
+              hasReadback: newHasReadback,
+            }),
+          })
+        : await fetch("/api/apps/onboard", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              id: newAppId,
+              domain,
+              events: eventList,
+            }),
+          });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
       const createdId = newAppId.trim().toLowerCase();
@@ -181,7 +191,7 @@ export function ManageAppsWorkspace() {
         setIssuedKey({ appId: createdId, token: data.apiKey });
       }
       setNotice(
-        data.apiSynced
+        !isGlobalAdmin || data.apiSynced
           ? `App "${createdId}" registered in monolith-api & BigQuery.`
           : data.persisted === "file"
             ? "App saved locally (monolith-api admin endpoint not reached)."
@@ -991,72 +1001,70 @@ export function ManageAppsWorkspace() {
               })}
             </div>
 
-            {canManage && isGlobalAdmin && (
-              <form onSubmit={handleAddApp} className="p-4 sm:p-5 border-t border-[#EFECE6] bg-[#F7F5F0]/60 space-y-3">
-                <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#8C8982]">
-                  Add New App
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <form onSubmit={handleAddApp} className="p-4 sm:p-5 border-t border-[#EFECE6] bg-[#F7F5F0]/60 space-y-3">
+              <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#8C8982]">
+                {isGlobalAdmin ? "Add New App" : "Onboard New App to Your Account"}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  required
+                  value={newAppId}
+                  onChange={(e) => setNewAppId(e.target.value)}
+                  placeholder="app-id (e.g. billing-api)"
+                  className="px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
+                />
+                <input
+                  type="text"
+                  value={newAppName}
+                  onChange={(e) => setNewAppName(e.target.value)}
+                  placeholder="Display Name"
+                  className="px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs focus:outline-none focus:border-[#181817]"
+                />
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={newDomain}
+                  onChange={(e) => setNewDomain(e.target.value)}
+                  placeholder="Domain (e.g. usage, orders)"
+                  className="px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
+                />
+                <input
+                  type="text"
+                  value={newEventsCsv}
+                  onChange={(e) => setNewEventsCsv(e.target.value)}
+                  placeholder="Events CSV (EVENT_CREATED, ...)"
+                  className="px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
+                />
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <input
+                  type="text"
+                  value={newAppDesc}
+                  onChange={(e) => setNewAppDesc(e.target.value)}
+                  placeholder="Short description (optional)"
+                  className="flex-1 px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs focus:outline-none focus:border-[#181817]"
+                />
+                <label className="inline-flex items-center gap-1.5 text-xs text-[#4A4843] px-1 cursor-pointer">
                   <input
-                    type="text"
-                    required
-                    value={newAppId}
-                    onChange={(e) => setNewAppId(e.target.value)}
-                    placeholder="app-id (e.g. billing-api)"
-                    className="px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
+                    type="checkbox"
+                    checked={newHasReadback}
+                    onChange={(e) => setNewHasReadback(e.target.checked)}
+                    className="rounded"
                   />
-                  <input
-                    type="text"
-                    value={newAppName}
-                    onChange={(e) => setNewAppName(e.target.value)}
-                    placeholder="Display Name"
-                    className="px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs focus:outline-none focus:border-[#181817]"
-                  />
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <input
-                    type="text"
-                    value={newDomain}
-                    onChange={(e) => setNewDomain(e.target.value)}
-                    placeholder="Domain (e.g. usage, orders)"
-                    className="px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
-                  />
-                  <input
-                    type="text"
-                    value={newEventsCsv}
-                    onChange={(e) => setNewEventsCsv(e.target.value)}
-                    placeholder="Events CSV (EVENT_CREATED, ...)"
-                    className="px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
-                  />
-                </div>
-                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                  <input
-                    type="text"
-                    value={newAppDesc}
-                    onChange={(e) => setNewAppDesc(e.target.value)}
-                    placeholder="Short description (optional)"
-                    className="flex-1 px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs focus:outline-none focus:border-[#181817]"
-                  />
-                  <label className="inline-flex items-center gap-1.5 text-xs text-[#4A4843] px-1 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={newHasReadback}
-                      onChange={(e) => setNewHasReadback(e.target.checked)}
-                      className="rounded"
-                    />
-                    <span>Readback</span>
-                  </label>
-                  <button
-                    type="submit"
-                    disabled={saving}
-                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#181817] text-[#EFECE6] text-xs font-medium hover:bg-[#2B2B29] transition-colors disabled:opacity-50 cursor-pointer shrink-0"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add App &amp; Issue Key</span>
-                  </button>
-                </div>
-              </form>
-            )}
+                  <span>Readback</span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full bg-[#181817] text-[#EFECE6] text-xs font-medium hover:bg-[#2B2B29] transition-colors disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add App &amp; Issue Key</span>
+                </button>
+              </div>
+            </form>
           </section>
 
           {/* Right: Users & Role Assignments */}

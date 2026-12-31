@@ -2,6 +2,7 @@ import { auth } from "@/lib/nextauth";
 import {
   invalidateClientCache,
   ownerKey,
+  parseScopes,
   resolveClientForEmail,
 } from "@/lib/dashboard-clients";
 import { postback } from "@/lib/postback";
@@ -59,12 +60,6 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   const existingAccess = await resolveClientForEmail(email);
-  if (existingAccess) {
-    return Response.json(
-      { error: "Your account is already provisioned. Use /audit or /apps." },
-      { status: 409 }
-    );
-  }
 
   const bearer = ownerKey();
   if (!bearer) {
@@ -150,10 +145,23 @@ export async function POST(req: Request): Promise<Response> {
     );
   }
 
+  let nextScope = id;
+  let nextRole = "admin";
+  if (existingAccess) {
+    const prevScopes = parseScopes(existingAccess.scope);
+    if (prevScopes.includes("all")) {
+      nextScope = "all";
+      nextRole = existingAccess.role ?? "admin";
+    } else {
+      nextScope = Array.from(new Set([...prevScopes, id])).join(",");
+      nextRole = "admin";
+    }
+  }
+
   const userRes = await apiJson<{ detail?: string; message?: string }>("/api/v1/admin/users", bearer, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email, scope: id, role: "admin" }),
+    body: JSON.stringify({ email, scope: nextScope, role: nextRole }),
   });
   if (!userRes.ok) {
     return Response.json(
@@ -174,7 +182,7 @@ export async function POST(req: Request): Promise<Response> {
       eventType: "USER_UPDATED",
       email,
       entityId: email,
-      payload: { targetEmail: email, scope: id, role: "admin", selfOnboarded: true },
+      payload: { targetEmail: email, scope: nextScope, role: nextRole, selfOnboarded: true },
     }),
   ]);
 

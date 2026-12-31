@@ -53,6 +53,19 @@ export function canDecryptPayloads(client: DashboardClient | null | undefined): 
   return effective === "admin" || effective === "elevated_viewer";
 }
 
+export function parseScopes(scope: string | undefined | null): string[] {
+  if (!scope) return [];
+  return scope
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+export function hasAppScope(scope: string | undefined | null, appId: string): boolean {
+  const scopes = parseScopes(scope);
+  return scopes.includes("all") || scopes.includes(appId.trim().toLowerCase());
+}
+
 function parse(): Record<string, DashboardClient> {
   const out: Record<string, DashboardClient> = {};
 
