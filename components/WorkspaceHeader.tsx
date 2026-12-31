@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signIn, signOut } from "next-auth/react";
-import { Activity, BookOpen, FileSpreadsheet, GitFork, Layers, LogIn, LogOut } from "lucide-react";
+import { Activity, BookOpen, FileSpreadsheet, Layers, LogIn, LogOut } from "lucide-react";
 import { MonolithLogo } from "@/components/MonolithLogo";
 
 const TABS = [
@@ -12,7 +12,6 @@ const TABS = [
   { href: "/reports", label: "Reports", desktopLabel: "Reports", icon: FileSpreadsheet, minRole: "elevated_viewer" },
   { href: "/apps", label: "Apps", desktopLabel: "Manage Apps", icon: Layers, minRole: "viewer" },
   { href: "/docs", label: "Docs", desktopLabel: "Docs", icon: BookOpen, minRole: "public" },
-  { href: "/github", label: "GitHub", desktopLabel: "GitHub", icon: GitFork, minRole: "viewer" },
 ] as const;
 
 function useRolePerms(): { isAdmin: boolean; canRunReports: boolean } {
