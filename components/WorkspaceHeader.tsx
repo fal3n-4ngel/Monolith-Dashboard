@@ -12,7 +12,7 @@ const TABS = [
   { href: "/reports", label: "Reports", desktopLabel: "Reports", icon: FileSpreadsheet, minRole: "elevated_viewer" },
   { href: "/apps", label: "Apps", desktopLabel: "Manage Apps", icon: Layers, minRole: "viewer" },
   { href: "/docs", label: "Docs", desktopLabel: "Docs", icon: BookOpen, minRole: "public" },
-  { href: "/github", label: "GitHub", desktopLabel: "Tickets & GitHub", icon: GitFork, minRole: "viewer" },
+  { href: "/github", label: "GitHub", desktopLabel: "GitHub", icon: GitFork, minRole: "viewer" },
 ] as const;
 
 function useRolePerms(): { isAdmin: boolean; canRunReports: boolean } {

@@ -5,8 +5,6 @@ import { MonolithLogo } from "@/components/MonolithLogo";
 import { MonolithDocs } from "@/components/MonolithDocs";
 import { WorkspaceHeader } from "@/components/WorkspaceHeader";
 
-const GITHUB_ISSUE_URL = "https://github.com/fal3n-4ngel/monolith-dashboard/issues/new/choose";
-
 export const metadata: Metadata = {
   title: "Documentation — Monolith",
   description: "MCP integration, app onboarding, postback payload spec, authentication, and BigQuery architecture reference for Monolith.",
@@ -57,14 +55,12 @@ export default function DocsPage() {
             <Link href="/" className="hover:text-[var(--text-primary)] transition-colors">Home</Link>
             <Link href="/terms" className="hover:text-[var(--text-primary)] transition-colors">Terms</Link>
             <Link href="/privacy" className="hover:text-[var(--text-primary)] transition-colors">Privacy</Link>
-            <a
-              href={GITHUB_ISSUE_URL}
-              target="_blank"
-              rel="noreferrer"
+            <Link
+              href="/apps"
               className="flex items-center gap-1.5 text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
             >
-              Report an Issue <ArrowRight className="w-3 h-3" />
-            </a>
+              Manage Apps <ArrowRight className="w-3 h-3" />
+            </Link>
           </div>
         </div>
       </footer>

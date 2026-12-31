@@ -6,8 +6,6 @@ import { useSession, signIn } from "next-auth/react";
 import { ArrowDown, ArrowUpRight } from "lucide-react";
 import { MonolithLogo } from "@/components/MonolithLogo";
 
-const GITHUB_ISSUE_URL = "https://github.com/fal3n-4ngel/monolith-dashboard/issues/new/choose";
-
 const NAV_LINKS = [
   { href: "#overview", label: "Overview" },
   { href: "#dataset", label: "Dataset" },
@@ -839,15 +837,13 @@ export function LandingPage() {
           </nav>
 
           <div className="flex items-center gap-3">
-            <a
-              href={GITHUB_ISSUE_URL}
-              target="_blank"
-              rel="noopener noreferrer"
+            <Link
+              href="/apps"
               className="hidden sm:inline-flex items-center gap-1 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-[#6F6D68] hover:text-[#181817] transition-colors"
             >
-              <span>Integration Ticket</span>
+              <span>Manage Apps</span>
               <ArrowUpRight className="w-3 h-3" />
-            </a>
+            </Link>
             <DashboardButton size="sm" />
           </div>
         </div>
@@ -947,14 +943,7 @@ export function LandingPage() {
               <Link href="/docs" className="hover:text-[#F26522] transition-colors w-fit">Docs</Link>
               <Link href="/audit" className="hover:text-[#F26522] transition-colors w-fit">Audit Log</Link>
               <Link href="/reports" className="hover:text-[#F26522] transition-colors w-fit">Reports</Link>
-              <a
-                href={GITHUB_ISSUE_URL}
-                target="_blank"
-                rel="noreferrer"
-                className="hover:text-[#F26522] transition-colors w-fit"
-              >
-                Integration Ticket
-              </a>
+              <Link href="/apps" className="hover:text-[#F26522] transition-colors w-fit">Manage Apps</Link>
             </div>
           </div>
 
