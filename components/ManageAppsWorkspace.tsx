@@ -61,6 +61,7 @@ export function ManageAppsWorkspace() {
   const [apps, setApps] = useState<ManagedApp[]>([]);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [canManage, setCanManage] = useState(false);
+  const [apiSynced, setApiSynced] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +82,6 @@ export function ManageAppsWorkspace() {
   const [newEmail, setNewEmail] = useState("");
   const [newScope, setNewScope] = useState("continuum-home");
   const [newRole, setNewRole] = useState<WorkspaceRole>("viewer");
-  const [newKey, setNewKey] = useState("");
 
   // Per-app encryption key editor
   const [encAppId, setEncAppId] = useState<string | null>(null);
@@ -100,6 +100,7 @@ export function ManageAppsWorkspace() {
       setApps(Array.isArray(data.apps) ? data.apps : []);
       setUsers(Array.isArray(data.users) ? data.users : []);
       setCanManage(Boolean(data.canManage));
+      setApiSynced(data.apiSynced !== false);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load apps");
     } finally {
@@ -211,13 +212,11 @@ export function ManageAppsWorkspace() {
           email: newEmail,
           scope: newScope,
           role: newRole,
-          key: newKey || undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
       setNewEmail("");
-      setNewKey("");
       setNotice(
         data.persisted === "file"
           ? "User access saved to data/app-access.json."
@@ -350,6 +349,15 @@ export function ManageAppsWorkspace() {
             Register connected apps, assign Google user emails to an app scope, and configure workspace roles.
           </p>
         </div>
+
+        {!apiSynced && (
+          <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span>
+              <code>monolith-api</code> admin endpoints are not reachable yet — showing baseline apps. Deploy <code>monolith-api</code> to enable live Firestore sync.
+            </span>
+          </div>
+        )}
 
         {error && (
           <div className="flex items-start gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800">
@@ -698,14 +706,14 @@ export function ManageAppsWorkspace() {
                   <UserPlus className="w-3.5 h-3.5" />
                   <span>Add User to App</span>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
                   <input
                     type="email"
                     required
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
                     placeholder="user@example.com"
-                    className="sm:col-span-2 lg:col-span-2 px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs focus:outline-none focus:border-[#181817]"
+                    className="sm:col-span-2 px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs focus:outline-none focus:border-[#181817]"
                   />
                   <select
                     value={newScope}
@@ -728,15 +736,6 @@ export function ManageAppsWorkspace() {
                     <option value="elevated_viewer">Elevated Viewer</option>
                     <option value="admin">Admin</option>
                   </select>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-2.5">
-                  <input
-                    type="password"
-                    value={newKey}
-                    onChange={(e) => setNewKey(e.target.value)}
-                    placeholder="Custom Monolith Bearer Key (optional — defaults to owner key)"
-                    className="flex-1 px-3.5 py-2 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
-                  />
                   <button
                     type="submit"
                     disabled={saving}

@@ -75,15 +75,22 @@ export async function GET(): Promise<Response> {
         { ok: false, status: 403, data: null },
       ];
 
+  const DEFAULT_APPS = [
+    { id: "continuum-home", name: "continuum-home" },
+    { id: "monolith-dashboard", name: "monolith-dashboard" },
+    { id: "chayakudikanpooyalo", name: "chayakudikanpooyalo" },
+  ];
+
   const encByApp = encRes.data?.encryption ?? {};
-  const apps = (appsRes.data?.apps ?? []).map((a) => {
+  const sourceApps = appsRes.ok && Array.isArray(appsRes.data?.apps) ? appsRes.data.apps : DEFAULT_APPS;
+  const apps = sourceApps.map((a) => {
     const enc = encByApp[a.id.toLowerCase()];
     return {
       id: a.id,
       name: a.id,
-      events: a.events,
-      hasReadback: a.hasReadback,
-      activeKeys: a.activeKeys,
+      events: "events" in a ? a.events : undefined,
+      hasReadback: "hasReadback" in a ? a.hasReadback : undefined,
+      activeKeys: "activeKeys" in a ? a.activeKeys : undefined,
       encryption: enc
         ? {
             hkdfSalt: enc.hkdfSalt,
