@@ -28,9 +28,11 @@ const LEDGER_ROWS: LedgerRow[] = [
   { id: "sub", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "SUBSCRIPTIONS · BILLING CHANGES", target: "BQ", count: 3 },
   { id: "sal", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "SALARY + ACCOUNT · PROFILE LOGS", target: "BQ", count: 4 },
   { id: "wat", group: "CONTINUUM-HOME", groupMeta: "5 TABLES", label: "WATCHLIST · MEDIA ACTIVITY", target: "BQ", count: 5 },
-  { id: "chaya", group: "CHAYAKUDIKANPOOYALO", groupMeta: "2 TABLES", label: "ORDERS + SESSIONS · APP TELEMETRY", target: "BQ", count: 7 },
-  { id: "dash", group: "MONOLITH-DASHBOARD", groupMeta: "2 TABLES", label: "USAGE + ADMIN · REPORTS, MCP & KEYS", target: "BQ", count: 8 },
-  { id: "next", group: "FUTURE APPS", groupMeta: "UI + FIRESTORE", label: "MANAGE APPS → INSTANT KEY + BQ SYNC", target: "ALL", count: 8 },
+  { id: "chaya-orders", group: "CHAYAKUDIKANPOOYALO", groupMeta: "2 TABLES", label: "ORDERS · APP TELEMETRY", target: "BQ", count: 6 },
+  { id: "chaya-sessions", group: "CHAYAKUDIKANPOOYALO", groupMeta: "2 TABLES", label: "SESSIONS · USER ACTIVITY", target: "BQ", count: 7 },
+  { id: "dash-usage", group: "MONOLITH-DASHBOARD", groupMeta: "2 TABLES", label: "USAGE · REPORTS, MCP & SIGNIN", target: "BQ", count: 8 },
+  { id: "dash-admin", group: "MONOLITH-DASHBOARD", groupMeta: "2 TABLES", label: "ADMIN · APPS, KEYS & ROLES", target: "BQ", count: 9 },
+  { id: "next", group: "FUTURE APPS", groupMeta: "UI + FIRESTORE", label: "MANAGE APPS → INSTANT KEY + BQ SYNC", target: "ALL", count: 9 },
 ];
 
 const CAPABILITIES = [
