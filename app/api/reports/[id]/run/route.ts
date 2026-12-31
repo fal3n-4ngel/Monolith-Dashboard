@@ -1,6 +1,6 @@
 import { after } from "next/server";
 import { auth } from "@/lib/nextauth";
-import { clientForEmail } from "@/lib/dashboard-clients";
+import { resolveClientForEmail } from "@/lib/dashboard-clients";
 import { postback } from "@/lib/postback";
 
 const MONOLITH_API_URL = (
@@ -16,7 +16,7 @@ export async function POST(
   const { id } = await ctx.params;
   const session = await auth();
   const email = session?.user?.email ?? "";
-  const client = clientForEmail(email);
+  const client = await resolveClientForEmail(email);
   if (!client) return Response.json({ error: "unauthorized" }, { status: 401 });
   if (!client.key) {
     return Response.json({ error: "server_misconfigured", message: "no Monolith key configured" }, { status: 500 });

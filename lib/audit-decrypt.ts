@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { getUnwrappedAppEncryption } from "@/lib/dashboard-clients";
+import type { UnwrappedAppEncryption } from "@/lib/dashboard-clients";
 
 const IV_HEX_LEN = 24;
 const TAG_HEX_LEN = 32;
@@ -21,21 +21,6 @@ function deriveKeyPair(secret: string, hkdfSalt: string, hkdfInfo: string): KeyP
   };
   keyCache.set(cacheKey, pair);
   return pair;
-}
-
-function getAppKeyPairs(sourceApp: string, envName: string): KeyPair[] {
-  if (!sourceApp) return [];
-  const cfg = getUnwrappedAppEncryption(sourceApp);
-  if (!cfg) return [];
-
-  const envLower = envName.toLowerCase();
-  const sorted = [...cfg.keys].sort((a, b) => {
-    const aMatch = envLower && a.label.toLowerCase().includes(envLower) ? 0 : 1;
-    const bMatch = envLower && b.label.toLowerCase().includes(envLower) ? 0 : 1;
-    return aMatch - bMatch;
-  });
-
-  return sorted.map((k) => deriveKeyPair(k.secret, cfg.hkdfSalt, cfg.hkdfInfo));
 }
 
 function tryDecryptPayload(encryptedText: string, candidates: KeyPair[]): Record<string, unknown> | null {
@@ -77,7 +62,7 @@ function tryDecryptPayload(encryptedText: string, candidates: KeyPair[]): Record
   return null;
 }
 
-export type AppEncryptionResolver = typeof getUnwrappedAppEncryption;
+export type AppEncryptionResolver = (appId: string) => UnwrappedAppEncryption | null;
 
 function decryptEntry(entry: unknown, resolver: AppEncryptionResolver): unknown {
   if (!entry || typeof entry !== "object") return entry;
@@ -116,7 +101,7 @@ function decryptEntry(entry: unknown, resolver: AppEncryptionResolver): unknown 
 
 export function decryptAuditLogResponse<T>(
   data: T,
-  resolver: AppEncryptionResolver = getUnwrappedAppEncryption
+  resolver: AppEncryptionResolver = () => null
 ): T {
   if (Array.isArray(data)) {
     return data.map((e) => decryptEntry(e, resolver)) as unknown as T;

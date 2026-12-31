@@ -1,5 +1,5 @@
 import { auth } from "@/lib/nextauth";
-import { canDecryptPayloads, clientForEmail } from "@/lib/dashboard-clients";
+import { canDecryptPayloads, fetchRemoteEncryptionMap, resolveClientForEmail } from "@/lib/dashboard-clients";
 import { decryptAuditLogResponse } from "@/lib/audit-decrypt";
 
 const MONOLITH_API_URL = (
@@ -12,7 +12,7 @@ const FORWARDED_PARAMS = ["userId", "domain", "eventType", "from", "before", "li
 
 export async function GET(req: Request): Promise<Response> {
   const session = await auth();
-  const client = clientForEmail(session?.user?.email);
+  const client = await resolveClientForEmail(session?.user?.email);
   if (!client) return Response.json({ error: "unauthorized" }, { status: 401 });
   if (!client.key) {
     return Response.json({ error: "server_misconfigured", message: "no Monolith key configured" }, { status: 500 });
@@ -57,7 +57,10 @@ export async function GET(req: Request): Promise<Response> {
   let body = await res.text();
   if (res.ok && canDecryptPayloads(client)) {
     try {
-      body = JSON.stringify(decryptAuditLogResponse(JSON.parse(body)));
+      const encMap = await fetchRemoteEncryptionMap();
+      body = JSON.stringify(
+        decryptAuditLogResponse(JSON.parse(body), (appId) => encMap[appId.trim().toLowerCase()] ?? null)
+      );
     } catch {
       // Leave upstream body untouched if non-JSON
     }

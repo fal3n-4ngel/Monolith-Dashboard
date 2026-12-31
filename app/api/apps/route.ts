@@ -1,12 +1,10 @@
-import crypto from "node:crypto";
 import { auth } from "@/lib/nextauth";
 import {
-  clientForEmail,
-  listAllClients,
+  invalidateClientCache,
+  listEnvClients,
   normalizeRole,
   ownerKey,
-  readAppAccessStore,
-  writeAppAccessStore,
+  resolveClientForEmail,
   type WorkspaceRole,
 } from "@/lib/dashboard-clients";
 import { wrapSecret } from "@/lib/envelope-crypto";
@@ -17,130 +15,123 @@ const MONOLITH_API_URL = (
   "https://monolith-postbacks.adithyakrishnan.com"
 ).replace(/\/$/, "");
 
-function isAdmin(email?: string | null): boolean {
-  const client = clientForEmail(email);
-  if (!client) return false;
-  return client.role === "admin" || client.scope.toLowerCase() === "all";
+function isAdmin(role?: WorkspaceRole, scope?: string): boolean {
+  return role === "admin" || scope?.toLowerCase() === "all";
 }
 
-function validRole(role: unknown): WorkspaceRole {
-  return normalizeRole(role, "viewer");
-}
-
-interface RemoteAppView {
-  id: string;
-  events?: Record<string, string[]>;
-  hasReadback?: boolean;
-  readbackReports?: string[];
-  activeKeys?: Array<{ keyId: string; appId: string; prefix: string; createdAt: string }>;
+async function apiJson<T>(path: string, key: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T | null }> {
+  try {
+    const res = await fetch(`${MONOLITH_API_URL}${path}`, {
+      ...init,
+      cache: "no-store",
+      headers: {
+        Authorization: `Bearer ${key}`,
+        ...(init?.headers ?? {}),
+      },
+    });
+    const text = await res.text();
+    const data = text ? (JSON.parse(text) as T) : null;
+    return { ok: res.ok, status: res.status, data };
+  } catch {
+    return { ok: false, status: 502, data: null };
+  }
 }
 
 export async function GET(): Promise<Response> {
   const session = await auth();
-  const current = clientForEmail(session?.user?.email);
+  const current = await resolveClientForEmail(session?.user?.email);
   if (!current) return Response.json({ error: "unauthorized" }, { status: 401 });
 
-  const store = readAppAccessStore();
-  const clients = listAllClients();
-  const admin = isAdmin(session?.user?.email);
+  const admin = isAdmin(current.role, current.scope);
+  const bearer = current.key || ownerKey();
 
-  let remoteApps: RemoteAppView[] | null = null;
-  if (admin && current.key) {
-    try {
-      const res = await fetch(`${MONOLITH_API_URL}/api/v1/admin/apps`, {
-        headers: { Authorization: `Bearer ${current.key}` },
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { apps?: RemoteAppView[] };
-        if (Array.isArray(data.apps)) remoteApps = data.apps;
-      }
-    } catch {
-      // monolith-api unreachable or not yet updated; fall back to local store
-    }
-  }
+  const [appsRes, usersRes, encRes] = admin && bearer
+    ? await Promise.all([
+        apiJson<{
+          apps?: Array<{
+            id: string;
+            events?: Record<string, string[]>;
+            hasReadback?: boolean;
+            activeKeys?: Array<{ keyId: string; prefix: string; createdAt: string }>;
+          }>;
+        }>("/api/v1/admin/apps", bearer),
+        apiJson<{
+          users?: Array<{ email: string; scope: string; role: string }>;
+        }>("/api/v1/admin/users", bearer),
+        apiJson<{
+          encryption?: Record<
+            string,
+            {
+              hkdfSalt?: string;
+              hkdfInfo?: string;
+              wrappedKeys?: Array<{ id: string; label: string; createdAt: string }>;
+            }
+          >;
+        }>("/api/v1/admin/apps/encryption", bearer),
+      ])
+    : [
+        { ok: false, status: 403, data: null },
+        { ok: false, status: 403, data: null },
+        { ok: false, status: 403, data: null },
+      ];
 
-  const appMap = new Map<
-    string,
-    {
-      id: string;
-      name: string;
-      description?: string;
-      events?: Record<string, string[]>;
-      hasReadback?: boolean;
-      activeKeys?: Array<{ keyId: string; prefix: string; createdAt: string }>;
-      encryption?: {
-        hkdfSalt?: string;
-        hkdfInfo?: string;
-        keys: Array<{ id: string; label: string; createdAt: string }>;
-      };
-    }
-  >();
-
-  for (const a of store.apps) {
-    appMap.set(a.id, {
+  const encByApp = encRes.data?.encryption ?? {};
+  const apps = (appsRes.data?.apps ?? []).map((a) => {
+    const enc = encByApp[a.id.toLowerCase()];
+    return {
       id: a.id,
-      name: a.name,
-      description: a.description,
-      encryption: a.encryption
+      name: a.id,
+      events: a.events,
+      hasReadback: a.hasReadback,
+      activeKeys: a.activeKeys,
+      encryption: enc
         ? {
-            hkdfSalt: a.encryption.hkdfSalt,
-            hkdfInfo: a.encryption.hkdfInfo,
-            keys: a.encryption.wrappedKeys.map((wk) => ({
+            hkdfSalt: enc.hkdfSalt,
+            hkdfInfo: enc.hkdfInfo,
+            keys: (enc.wrappedKeys ?? []).map((wk) => ({
               id: wk.id,
               label: wk.label,
               createdAt: wk.createdAt,
             })),
           }
         : undefined,
+    };
+  });
+
+  // Merge Firestore users with env-var owner/static overrides
+  const userMap = new Map<string, { email: string; scope: string; role: WorkspaceRole }>();
+  for (const [email, c] of Object.entries(listEnvClients())) {
+    userMap.set(email, {
+      email,
+      scope: c.scope,
+      role: normalizeRole(c.role, c.scope === "all" ? "admin" : "viewer"),
     });
   }
-  if (remoteApps) {
-    for (const r of remoteApps) {
-      const existing = appMap.get(r.id);
-      appMap.set(r.id, {
-        id: r.id,
-        name: existing?.name || r.id,
-        description: existing?.description,
-        events: r.events,
-        hasReadback: r.hasReadback,
-        activeKeys: r.activeKeys,
-        encryption: existing?.encryption,
-      });
-    }
-  }
-
-  const users = Object.entries(clients).map(([email, c]) => ({
-    email,
-    scope: c.scope,
-    role: normalizeRole(c.role, c.scope === "all" ? "admin" : "viewer"),
-    hasCustomKey: Boolean(c.key && c.key !== ownerKey()),
-  }));
-
-  const envPayload: Record<string, { scope: string; key: string; role: WorkspaceRole }> = {};
-  for (const [email, c] of Object.entries(clients)) {
-    envPayload[email] = {
-      scope: c.scope,
-      key: c.key,
-      role: normalizeRole(c.role, c.scope === "all" ? "admin" : "viewer"),
-    };
+  for (const u of usersRes.data?.users ?? []) {
+    const norm = u.email.trim().toLowerCase();
+    userMap.set(norm, {
+      email: norm,
+      scope: u.scope,
+      role: normalizeRole(u.role, "viewer"),
+    });
   }
 
   return Response.json({
-    apps: Array.from(appMap.values()),
-    users,
+    apps,
+    users: Array.from(userMap.values()),
     canManage: admin,
-    apiSynced: remoteApps !== null,
-    envJson: JSON.stringify(envPayload),
+    apiSynced: appsRes.ok,
   });
 }
 
 export async function POST(req: Request): Promise<Response> {
   const session = await auth();
-  const current = clientForEmail(session?.user?.email);
-  if (!current || !isAdmin(session?.user?.email)) {
+  const current = await resolveClientForEmail(session?.user?.email);
+  if (!current || !isAdmin(current.role, current.scope)) {
     return Response.json({ error: "forbidden", message: "Admin access required" }, { status: 403 });
   }
+  const bearer = current.key || ownerKey();
+  if (!bearer) return Response.json({ error: "No admin API key configured" }, { status: 500 });
 
   let body: Record<string, unknown>;
   try {
@@ -149,7 +140,6 @@ export async function POST(req: Request): Promise<Response> {
     return Response.json({ error: "invalid_json" }, { status: 400 });
   }
 
-  const store = readAppAccessStore();
   const kind = body.kind;
 
   if (kind === "app") {
@@ -157,8 +147,6 @@ export async function POST(req: Request): Promise<Response> {
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9-_]/g, "-");
-    const name = String(body.name ?? "").trim() || id;
-    const description = String(body.description ?? "").trim() || undefined;
     const events =
       body.events && typeof body.events === "object"
         ? (body.events as Record<string, string[]>)
@@ -170,67 +158,39 @@ export async function POST(req: Request): Promise<Response> {
 
     if (!id) return Response.json({ error: "App ID is required" }, { status: 400 });
 
-    let apiKey: string | undefined;
-    let keyPrefix: string | undefined;
-    let apiSynced = false;
-
-    if (current.key) {
-      try {
-        const res = await fetch(`${MONOLITH_API_URL}/api/v1/admin/apps`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${current.key}`,
-          },
-          body: JSON.stringify({ id, events, hasReadback, readbackReports }),
-        });
-        const data = (await res.json().catch(() => null)) as
-          | { apiKey?: string; keyPrefix?: string; detail?: string; message?: string }
-          | null;
-        if (!res.ok) {
-          return Response.json(
-            { error: data?.detail || data?.message || `monolith-api HTTP ${res.status}` },
-            { status: res.status }
-          );
-        }
-        apiKey = data?.apiKey;
-        keyPrefix = data?.keyPrefix;
-        apiSynced = true;
-      } catch {
-        // monolith-api unreachable; still save locally
+    const res = await apiJson<{ apiKey?: string; keyPrefix?: string; detail?: string; message?: string }>(
+      "/api/v1/admin/apps",
+      bearer,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, events, hasReadback, readbackReports }),
       }
+    );
+    if (!res.ok) {
+      return Response.json(
+        { error: res.data?.detail || res.data?.message || `monolith-api HTTP ${res.status}` },
+        { status: res.status }
+      );
     }
-
-    if (!store.apps.some((a) => a.id === id)) {
-      store.apps.push({ id, name, description });
-    }
-    const persisted = writeAppAccessStore(store);
-    return Response.json({ ok: true, persisted, apiSynced, apiKey, keyPrefix, apps: store.apps });
+    return Response.json({ ok: true, apiSynced: true, apiKey: res.data?.apiKey, keyPrefix: res.data?.keyPrefix });
   }
 
   if (kind === "rotate-key") {
     const id = String(body.id ?? "").trim().toLowerCase();
     if (!id) return Response.json({ error: "App ID is required" }, { status: 400 });
-    if (!current.key) return Response.json({ error: "No admin API key configured" }, { status: 500 });
-
-    try {
-      const res = await fetch(`${MONOLITH_API_URL}/api/v1/admin/apps/${encodeURIComponent(id)}/rotate-key`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${current.key}` },
-      });
-      const data = (await res.json().catch(() => null)) as
-        | { apiKey?: string; keyPrefix?: string; detail?: string; message?: string }
-        | null;
-      if (!res.ok) {
-        return Response.json(
-          { error: data?.detail || data?.message || `monolith-api HTTP ${res.status}` },
-          { status: res.status }
-        );
-      }
-      return Response.json({ ok: true, apiKey: data?.apiKey, keyPrefix: data?.keyPrefix });
-    } catch {
-      return Response.json({ error: "Could not reach monolith-api" }, { status: 502 });
+    const res = await apiJson<{ apiKey?: string; keyPrefix?: string; detail?: string; message?: string }>(
+      `/api/v1/admin/apps/${encodeURIComponent(id)}/rotate-key`,
+      bearer,
+      { method: "POST" }
+    );
+    if (!res.ok) {
+      return Response.json(
+        { error: res.data?.detail || res.data?.message || `monolith-api HTTP ${res.status}` },
+        { status: res.status }
+      );
     }
+    return Response.json({ ok: true, apiKey: res.data?.apiKey, keyPrefix: res.data?.keyPrefix });
   }
 
   if (kind === "add-encryption-key") {
@@ -239,46 +199,55 @@ export async function POST(req: Request): Promise<Response> {
     const secret = String(body.secret ?? "").trim();
     const hkdfSalt = String(body.hkdfSalt ?? "").trim() || undefined;
     const hkdfInfo = String(body.hkdfInfo ?? "").trim() || undefined;
-    if (!appId) return Response.json({ error: "App ID is required" }, { status: 400 });
-    if (!secret) return Response.json({ error: "Encryption secret is required" }, { status: 400 });
-
-    let target = store.apps.find((a) => a.id === appId);
-    if (!target) {
-      target = { id: appId, name: appId };
-      store.apps.push(target);
+    if (!appId || !secret) {
+      return Response.json({ error: "App ID and encryption secret are required" }, { status: 400 });
     }
-    const existingKeys = target.encryption?.wrappedKeys ?? [];
-    target.encryption = {
-      hkdfSalt: hkdfSalt ?? target.encryption?.hkdfSalt,
-      hkdfInfo: hkdfInfo ?? target.encryption?.hkdfInfo,
-      wrappedKeys: [
-        {
-          id: crypto.randomUUID(),
+    const res = await apiJson<{ detail?: string; message?: string }>(
+      `/api/v1/admin/apps/${encodeURIComponent(appId)}/encryption`,
+      bearer,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           label,
           wrappedSecret: wrapSecret(secret),
-          createdAt: new Date().toISOString(),
-        },
-        ...existingKeys,
-      ],
-    };
-    const persisted = writeAppAccessStore(store);
-    return Response.json({ ok: true, persisted });
+          hkdfSalt,
+          hkdfInfo,
+        }),
+      }
+    );
+    if (!res.ok) {
+      return Response.json(
+        { error: res.data?.detail || res.data?.message || `monolith-api HTTP ${res.status}` },
+        { status: res.status }
+      );
+    }
+    invalidateClientCache();
+    return Response.json({ ok: true });
   }
 
   if (kind === "user") {
     const email = String(body.email ?? "").trim().toLowerCase();
     const scope = String(body.scope ?? "").trim();
-    const role = validRole(body.role);
-    const key = String(body.key ?? "").trim() || undefined;
+    const role = normalizeRole(body.role, "viewer");
     if (!email || !email.includes("@")) {
       return Response.json({ error: "Valid email is required" }, { status: 400 });
     }
-    if (!scope) {
-      return Response.json({ error: "App scope is required" }, { status: 400 });
+    if (!scope) return Response.json({ error: "App scope is required" }, { status: 400 });
+
+    const res = await apiJson<{ detail?: string; message?: string }>("/api/v1/admin/users", bearer, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, scope, role }),
+    });
+    if (!res.ok) {
+      return Response.json(
+        { error: res.data?.detail || res.data?.message || `monolith-api HTTP ${res.status}` },
+        { status: res.status }
+      );
     }
-    store.users[email] = { scope, role, ...(key ? { key } : {}) };
-    const persisted = writeAppAccessStore(store);
-    return Response.json({ ok: true, persisted });
+    invalidateClientCache();
+    return Response.json({ ok: true });
   }
 
   return Response.json({ error: "Unknown action kind" }, { status: 400 });
@@ -286,9 +255,12 @@ export async function POST(req: Request): Promise<Response> {
 
 export async function PATCH(req: Request): Promise<Response> {
   const session = await auth();
-  if (!isAdmin(session?.user?.email)) {
+  const current = await resolveClientForEmail(session?.user?.email);
+  if (!current || !isAdmin(current.role, current.scope)) {
     return Response.json({ error: "forbidden", message: "Admin access required" }, { status: 403 });
   }
+  const bearer = current.key || ownerKey();
+  if (!bearer) return Response.json({ error: "No admin API key configured" }, { status: 500 });
 
   let body: Record<string, unknown>;
   try {
@@ -298,52 +270,49 @@ export async function PATCH(req: Request): Promise<Response> {
   }
 
   const email = String(body.email ?? "").trim().toLowerCase();
+  const scope = String(body.scope ?? "all").trim();
+  const role = normalizeRole(body.role, "viewer");
   if (!email) return Response.json({ error: "Email is required" }, { status: 400 });
 
-  const store = readAppAccessStore();
-  const existing = store.users[email] ?? clientForEmail(email);
-  if (!existing) return Response.json({ error: "User not found" }, { status: 404 });
-
-  const scope = body.scope !== undefined ? String(body.scope).trim() : existing.scope;
-  const role = body.role !== undefined ? validRole(body.role) : existing.role ?? "viewer";
-  store.users[email] = {
-    scope,
-    role,
-    ...(store.users[email]?.key ? { key: store.users[email].key } : {}),
-  };
-
-  const persisted = writeAppAccessStore(store);
-  return Response.json({ ok: true, persisted });
+  const res = await apiJson<{ detail?: string; message?: string }>("/api/v1/admin/users", bearer, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email, scope, role }),
+  });
+  if (!res.ok) {
+    return Response.json(
+      { error: res.data?.detail || res.data?.message || `monolith-api HTTP ${res.status}` },
+      { status: res.status }
+    );
+  }
+  invalidateClientCache();
+  return Response.json({ ok: true });
 }
 
 export async function DELETE(req: Request): Promise<Response> {
   const session = await auth();
-  if (!isAdmin(session?.user?.email)) {
+  const current = await resolveClientForEmail(session?.user?.email);
+  if (!current || !isAdmin(current.role, current.scope)) {
     return Response.json({ error: "forbidden", message: "Admin access required" }, { status: 403 });
   }
+  const bearer = current.key || ownerKey();
+  if (!bearer) return Response.json({ error: "No admin API key configured" }, { status: 500 });
 
   const { searchParams } = new URL(req.url);
   const kind = searchParams.get("kind");
-  const store = readAppAccessStore();
-
-  if (kind === "app") {
-    const id = searchParams.get("id")?.trim();
-    if (!id) return Response.json({ error: "App id required" }, { status: 400 });
-    store.apps = store.apps.filter((a) => a.id !== id);
-    const persisted = writeAppAccessStore(store);
-    return Response.json({ ok: true, persisted });
-  }
 
   if (kind === "encryption-key") {
     const appId = searchParams.get("appId")?.trim().toLowerCase();
     const keyId = searchParams.get("keyId")?.trim();
     if (!appId || !keyId) return Response.json({ error: "appId and keyId required" }, { status: 400 });
-    const target = store.apps.find((a) => a.id === appId);
-    if (target?.encryption) {
-      target.encryption.wrappedKeys = target.encryption.wrappedKeys.filter((k) => k.id !== keyId);
-    }
-    const persisted = writeAppAccessStore(store);
-    return Response.json({ ok: true, persisted });
+    const res = await apiJson(
+      `/api/v1/admin/apps/${encodeURIComponent(appId)}/encryption/${encodeURIComponent(keyId)}`,
+      bearer,
+      { method: "DELETE" }
+    );
+    if (!res.ok) return Response.json({ error: `monolith-api HTTP ${res.status}` }, { status: res.status });
+    invalidateClientCache();
+    return Response.json({ ok: true });
   }
 
   if (kind === "user") {
@@ -352,9 +321,12 @@ export async function DELETE(req: Request): Promise<Response> {
     if (email === session?.user?.email?.trim().toLowerCase()) {
       return Response.json({ error: "Cannot remove your own admin access" }, { status: 400 });
     }
-    delete store.users[email];
-    const persisted = writeAppAccessStore(store);
-    return Response.json({ ok: true, persisted });
+    const res = await apiJson(`/api/v1/admin/users?email=${encodeURIComponent(email)}`, bearer, {
+      method: "DELETE",
+    });
+    if (!res.ok) return Response.json({ error: `monolith-api HTTP ${res.status}` }, { status: res.status });
+    invalidateClientCache();
+    return Response.json({ ok: true });
   }
 
   return Response.json({ error: "Unknown kind" }, { status: 400 });

@@ -1,10 +1,11 @@
-import fs from "node:fs";
-import path from "node:path";
 import { unwrapSecret } from "@/lib/envelope-crypto";
 
 // Maps a signed-in Google identity to what it may see in the workspace.
 //
-// DASHBOARD_CLIENTS is JSON: { "<email>": { "scope": "all" | "<sourceApp>", "key": "<monolith bearer>", "role"?: "admin" | "elevated_viewer" | "viewer" } }.
+// Sources (checked in order):
+//   1. ALLOWED_EMAIL / DASHBOARD_CLIENTS env vars (solo owner or static overrides)
+//   2. Firestore `monolith_users` via monolith-api (/api/v1/admin/users/resolve)
+//
 // Roles:
 //   - viewer:          Normal viewer — audit log metadata only (cannot decrypt payload.encrypted).
 //   - elevated_viewer: Elevated viewer — can decrypt payload.encrypted + run reports.
@@ -18,38 +19,17 @@ export interface DashboardClient {
   role?: WorkspaceRole;
 }
 
-export interface WrappedAppKey {
-  id: string;
-  label: string;
-  wrappedSecret: string;
-  createdAt: string;
+export interface UnwrappedAppEncryption {
+  hkdfSalt: string;
+  hkdfInfo: string;
+  keys: Array<{ label: string; secret: string }>;
 }
 
-export interface AppEncryptionConfig {
-  hkdfSalt?: string;
-  hkdfInfo?: string;
-  wrappedKeys: WrappedAppKey[];
-}
-
-export interface ManagedApp {
-  id: string;
-  name: string;
-  description?: string;
-  encryption?: AppEncryptionConfig;
-}
-
-export interface AppAccessStore {
-  apps: ManagedApp[];
-  users: Record<string, { scope: string; role: WorkspaceRole; key?: string }>;
-}
-
-const DEFAULT_APPS: ManagedApp[] = [
-  { id: "continuum-home", name: "Continuum Home", description: "Personal finance, investments & watchlist" },
-  { id: "monolith-dashboard", name: "Monolith Dashboard", description: "Workspace telemetry & MCP queries" },
-  { id: "chayakudikanpooyalo", name: "Chayakudikanpooyalo", description: "Connected client application" },
-];
-
-const STORE_PATH = path.join(process.cwd(), "data", "app-access.json");
+const MONOLITH_API_URL = (
+  process.env.MONOLITH_API_URL ||
+  process.env.NEXT_PUBLIC_MONOLITH_API_URL ||
+  "https://monolith-postbacks.adithyakrishnan.com"
+).replace(/\/$/, "");
 
 export function ownerKey(): string {
   return (
@@ -71,56 +51,6 @@ export function canDecryptPayloads(client: DashboardClient | null | undefined): 
   if (!client) return false;
   const effective = client.role ?? (client.scope === "all" ? "admin" : "viewer");
   return effective === "admin" || effective === "elevated_viewer";
-}
-
-export function readAppAccessStore(): AppAccessStore {
-  try {
-    if (fs.existsSync(STORE_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(STORE_PATH, "utf8")) as Partial<AppAccessStore>;
-      return {
-        apps: Array.isArray(parsed.apps) && parsed.apps.length ? parsed.apps : [...DEFAULT_APPS],
-        users: parsed.users && typeof parsed.users === "object" ? parsed.users : {},
-      };
-    }
-  } catch {
-    // ignore corrupt or unreadable local store
-  }
-  return { apps: [...DEFAULT_APPS], users: {} };
-}
-
-export function writeAppAccessStore(store: AppAccessStore): "file" | "memory" {
-  try {
-    fs.mkdirSync(path.dirname(STORE_PATH), { recursive: true });
-    fs.writeFileSync(STORE_PATH, JSON.stringify(store, null, 2), "utf8");
-    invalidateClientCache();
-    return "file";
-  } catch {
-    invalidateClientCache();
-    return "memory";
-  }
-}
-
-export function getUnwrappedAppEncryption(appId: string): {
-  hkdfSalt: string;
-  hkdfInfo: string;
-  keys: Array<{ label: string; secret: string }>;
-} | null {
-  const store = readAppAccessStore();
-  const app = store.apps.find((a) => a.id.toLowerCase() === appId.trim().toLowerCase());
-  if (!app?.encryption?.wrappedKeys?.length) return null;
-
-  const keys: Array<{ label: string; secret: string }> = [];
-  for (const wk of app.encryption.wrappedKeys) {
-    const plain = unwrapSecret(wk.wrappedSecret);
-    if (plain) keys.push({ label: wk.label, secret: plain });
-  }
-  if (!keys.length) return null;
-
-  return {
-    hkdfSalt: app.encryption.hkdfSalt?.trim() || "continuum-home-salt-v2",
-    hkdfInfo: app.encryption.hkdfInfo?.trim() || "continuum-home-at-rest-aes256gcm-v2",
-    keys,
-  };
 }
 
 function parse(): Record<string, DashboardClient> {
@@ -152,24 +82,8 @@ function parse(): Record<string, DashboardClient> {
     }
   }
 
-  // Merge locally managed users from data/app-access.json if present
-  const store = readAppAccessStore();
-  const fallbackKey = ownerKey();
-  for (const [email, entry] of Object.entries(store.users)) {
-    const normEmail = email.trim().toLowerCase();
-    const scope = String(entry?.scope ?? "").trim();
-    const key = String(entry?.key ?? "").trim() || fallbackKey;
-    if (normEmail && scope && key) {
-      out[normEmail] = {
-        scope,
-        key,
-        role: normalizeRole(entry?.role, scope === "all" ? "admin" : "viewer"),
-      };
-    }
-  }
-
   const owner = process.env.ALLOWED_EMAIL?.trim().toLowerCase();
-  const key = fallbackKey;
+  const key = ownerKey();
   if (owner && key && !out[owner]) {
     out[owner] = { scope: "all", key };
   }
@@ -178,9 +92,13 @@ function parse(): Record<string, DashboardClient> {
 }
 
 let cache: Record<string, DashboardClient> | null = null;
+const remoteUserCache = new Map<string, { client: DashboardClient | null; fetchedAt: number }>();
+let remoteEncCache: { map: Record<string, UnwrappedAppEncryption>; fetchedAt: number } | null = null;
 
 export function invalidateClientCache(): void {
   cache = null;
+  remoteUserCache.clear();
+  remoteEncCache = null;
 }
 
 export function clientForEmail(email?: string | null): DashboardClient | null {
@@ -189,7 +107,91 @@ export function clientForEmail(email?: string | null): DashboardClient | null {
   return cache[email.trim().toLowerCase()] ?? null;
 }
 
-export function listAllClients(): Record<string, DashboardClient> {
+export async function resolveClientForEmail(email?: string | null): Promise<DashboardClient | null> {
+  if (!email) return null;
+  const syncHit = clientForEmail(email);
+  if (syncHit) return syncHit;
+
+  const norm = email.trim().toLowerCase();
+  const cached = remoteUserCache.get(norm);
+  if (cached && Date.now() - cached.fetchedAt < 30_000) {
+    return cached.client;
+  }
+
+  const key = ownerKey();
+  if (!key) return null;
+
+  try {
+    const res = await fetch(
+      `${MONOLITH_API_URL}/api/v1/admin/users/resolve?email=${encodeURIComponent(norm)}`,
+      { headers: { Authorization: `Bearer ${key}` }, cache: "no-store" }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      found?: boolean;
+      user?: { email: string; scope: string; role: string };
+    };
+    const resolved: DashboardClient | null =
+      data.found && data.user?.scope
+        ? {
+            scope: data.user.scope,
+            key,
+            role: normalizeRole(data.user.role, "viewer"),
+          }
+        : null;
+    remoteUserCache.set(norm, { client: resolved, fetchedAt: Date.now() });
+    return resolved;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchRemoteEncryptionMap(): Promise<Record<string, UnwrappedAppEncryption>> {
+  if (remoteEncCache && Date.now() - remoteEncCache.fetchedAt < 60_000) {
+    return remoteEncCache.map;
+  }
+  const key = ownerKey();
+  if (!key) return {};
+
+  try {
+    const res = await fetch(`${MONOLITH_API_URL}/api/v1/admin/apps/encryption`, {
+      headers: { Authorization: `Bearer ${key}` },
+      cache: "no-store",
+    });
+    if (!res.ok) return {};
+    const data = (await res.json()) as {
+      encryption?: Record<
+        string,
+        {
+          hkdfSalt?: string;
+          hkdfInfo?: string;
+          wrappedKeys?: Array<{ id: string; label: string; wrappedSecret: string }>;
+        }
+      >;
+    };
+    const out: Record<string, UnwrappedAppEncryption> = {};
+    for (const [appId, cfg] of Object.entries(data.encryption ?? {})) {
+      const keys: Array<{ label: string; secret: string }> = [];
+      for (const wk of cfg.wrappedKeys ?? []) {
+        const plain = unwrapSecret(wk.wrappedSecret);
+        if (plain) keys.push({ label: wk.label, secret: plain });
+      }
+      if (keys.length) {
+        out[appId.toLowerCase()] = {
+          hkdfSalt: cfg.hkdfSalt?.trim() || "continuum-home-salt-v2",
+          hkdfInfo: cfg.hkdfInfo?.trim() || "continuum-home-at-rest-aes256gcm-v2",
+          keys,
+        };
+      }
+    }
+    remoteEncCache = { map: out, fetchedAt: Date.now() };
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+export function listEnvClients(): Record<string, DashboardClient> {
   cache ??= parse();
   return { ...cache };
 }

@@ -61,12 +61,10 @@ export function ManageAppsWorkspace() {
   const [apps, setApps] = useState<ManagedApp[]>([]);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [canManage, setCanManage] = useState(false);
-  const [envJson, setEnvJson] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [copiedEnv, setCopiedEnv] = useState(false);
   const [issuedKey, setIssuedKey] = useState<{ appId: string; token: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState(false);
   const [selectedAppFilter, setSelectedAppFilter] = useState<string>("all");
@@ -102,7 +100,6 @@ export function ManageAppsWorkspace() {
       setApps(Array.isArray(data.apps) ? data.apps : []);
       setUsers(Array.isArray(data.users) ? data.users : []);
       setCanManage(Boolean(data.canManage));
-      setEnvJson(typeof data.envJson === "string" ? data.envJson : "");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load apps");
     } finally {
@@ -319,13 +316,6 @@ export function ManageAppsWorkspace() {
     }
   };
 
-  const copyEnvJson = async () => {
-    if (!envJson) return;
-    await navigator.clipboard.writeText(envJson);
-    setCopiedEnv(true);
-    setTimeout(() => setCopiedEnv(false), 2000);
-  };
-
   const filteredUsers = useMemo(() => {
     if (selectedAppFilter === "all") return users;
     return users.filter((u) => u.scope === selectedAppFilter || u.scope === "all");
@@ -335,28 +325,15 @@ export function ManageAppsWorkspace() {
     <div className="min-h-screen flex flex-col font-sans bg-[var(--bg-primary)] text-[var(--text-primary)]">
       <WorkspaceHeader
         actions={
-          <div className="flex items-center gap-2">
-            {envJson && canManage && (
-              <button
-                type="button"
-                onClick={copyEnvJson}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] shadow-xs text-xs font-medium text-[#181817] hover:bg-[#F7F5F0] transition-colors cursor-pointer"
-                title="Copy DASHBOARD_CLIENTS JSON for Vercel env vars"
-              >
-                {copiedEnv ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5 text-[#6F6D68]" />}
-                <span className="hidden sm:inline">{copiedEnv ? "Copied Env JSON" : "Copy Env JSON"}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={load}
-              disabled={loading}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] shadow-xs text-xs font-medium text-[#181817] hover:bg-[#F7F5F0] transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-              <span className="hidden sm:inline">Refresh</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={load}
+            disabled={loading}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#FDFCFA] border border-[#E5E2DA] shadow-xs text-xs font-medium text-[#181817] hover:bg-[#F7F5F0] transition-colors disabled:opacity-50 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
         }
       />
 
