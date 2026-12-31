@@ -32,11 +32,11 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
               <span>Protected Workspace</span>
             </div>
             <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[var(--text-primary)]">
-              Owner access only.
+              Sign in to Monolith.
             </h1>
             <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
-              This workspace is restricted to the Monolith owner. Sign in with the allow-listed Google
-              account to continue.
+              Sign in with your Google account to access your provisioned apps, or onboard a new
+              app to your account.
             </p>
           </div>
           <button
