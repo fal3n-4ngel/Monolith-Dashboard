@@ -4,7 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useSession, signIn } from "next-auth/react";
 import { usePathname, useRouter } from "next/navigation";
 import { LogIn } from "lucide-react";
-import { MonolithLogo } from "@/components/MonolithLogo";
+import { MonolithLoader, MonolithLogo } from "@/components/MonolithLogo";
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
@@ -34,12 +34,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   }, [status, router]);
 
   if (status === "loading" || (status === "authenticated" && !accessChecked)) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-[var(--bg-primary)]">
-        <MonolithLogo size={48} />
-        <p className="mt-4 text-xs font-mono text-[var(--text-secondary)] animate-pulse">Authenticating workspace…</p>
-      </div>
-    );
+    return <MonolithLoader label="Authenticating workspace…" />;
   }
 
   if (status === "unauthenticated" || !session) {

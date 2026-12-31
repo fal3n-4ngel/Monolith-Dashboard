@@ -32,6 +32,26 @@ export function MonolithLogo({
   );
 }
 
+export function MonolithLoader({ label = "Loading…" }: { label?: string }) {
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-5 bg-[var(--bg-primary)] px-4">
+      <div className="relative flex items-center justify-center w-16 h-16 rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] shadow-[0_8px_30px_rgba(24,24,23,0.06)]">
+        <div className="animate-pulse">
+          <MonolithLogo size={38} slabColor="#181817" />
+        </div>
+      </div>
+      <div className="flex flex-col items-center gap-2.5">
+        <div className="w-28 h-[2px] rounded-full bg-[#DCD8CE] overflow-hidden">
+          <div className="w-1/2 h-full rounded-full bg-[#F26522] animate-monolith-sweep" />
+        </div>
+        <p className="text-[11px] font-mono uppercase tracking-[0.14em] text-[#6F6D68]">
+          {label}
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function GoogleIcon({ size = 18 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">

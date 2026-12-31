@@ -43,6 +43,22 @@
     scroll-behavior: smooth;
   }
 
+  @keyframes monolith-sweep {
+    0% {
+      transform: translateX(-100%);
+    }
+    50% {
+      transform: translateX(120%);
+    }
+    100% {
+      transform: translateX(300%);
+    }
+  }
+
+  .animate-monolith-sweep {
+    animation: monolith-sweep 1.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
   html, body {
     background-color: #EFECE6 !important;
     color: #181817 !important;
