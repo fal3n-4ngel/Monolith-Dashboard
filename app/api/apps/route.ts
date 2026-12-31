@@ -8,6 +8,7 @@ import {
   type WorkspaceRole,
 } from "@/lib/dashboard-clients";
 import { wrapSecret } from "@/lib/envelope-crypto";
+import { postback } from "@/lib/postback";
 
 const MONOLITH_API_URL = (
   process.env.MONOLITH_API_URL ||
@@ -159,6 +160,7 @@ export async function POST(req: Request): Promise<Response> {
   }
   const bearer = current.key || ownerKey();
   if (!bearer) return Response.json({ error: "No admin API key configured" }, { status: 500 });
+  const actorEmail = (session?.user?.email ?? "").trim().toLowerCase();
 
   let body: Record<string, unknown>;
   try {
@@ -200,6 +202,12 @@ export async function POST(req: Request): Promise<Response> {
         { status: res.status }
       );
     }
+    await postback({
+      eventType: "APP_CREATED",
+      email: actorEmail,
+      entityId: id,
+      payload: { appId: id, hasReadback, domains: Object.keys(events) },
+    });
     return Response.json({ ok: true, apiSynced: true, apiKey: res.data?.apiKey, keyPrefix: res.data?.keyPrefix });
   }
 
@@ -217,6 +225,12 @@ export async function POST(req: Request): Promise<Response> {
         { status: res.status }
       );
     }
+    await postback({
+      eventType: "APP_KEY_UPDATED",
+      email: actorEmail,
+      entityId: id,
+      payload: { appId: id, keyPrefix: res.data?.keyPrefix },
+    });
     return Response.json({ ok: true, apiKey: res.data?.apiKey, keyPrefix: res.data?.keyPrefix });
   }
 
@@ -250,6 +264,12 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
     invalidateClientCache();
+    await postback({
+      eventType: "ENCRYPTION_KEY_ADDED",
+      email: actorEmail,
+      entityId: appId,
+      payload: { appId, label },
+    });
     return Response.json({ ok: true });
   }
 
@@ -282,6 +302,12 @@ export async function POST(req: Request): Promise<Response> {
         { status: res.status }
       );
     }
+    await postback({
+      eventType: "APP_UPDATED",
+      email: actorEmail,
+      entityId: id,
+      payload: { appId: id, hasReadback, domains: Object.keys(events) },
+    });
     return Response.json({ ok: true });
   }
 
@@ -305,6 +331,12 @@ export async function POST(req: Request): Promise<Response> {
       );
     }
     invalidateClientCache();
+    await postback({
+      eventType: "USER_UPDATED",
+      email: actorEmail,
+      entityId: email,
+      payload: { targetEmail: email, scope, role },
+    });
     return Response.json({ ok: true });
   }
 
@@ -319,6 +351,7 @@ export async function PATCH(req: Request): Promise<Response> {
   }
   const bearer = current.key || ownerKey();
   if (!bearer) return Response.json({ error: "No admin API key configured" }, { status: 500 });
+  const actorEmail = (session?.user?.email ?? "").trim().toLowerCase();
 
   let body: Record<string, unknown>;
   try {
@@ -355,6 +388,12 @@ export async function PATCH(req: Request): Promise<Response> {
         { status: res.status }
       );
     }
+    await postback({
+      eventType: "APP_UPDATED",
+      email: actorEmail,
+      entityId: id,
+      payload: { appId: id, hasReadback, domains: Object.keys(events) },
+    });
     return Response.json({ ok: true });
   }
 
@@ -383,6 +422,12 @@ export async function PATCH(req: Request): Promise<Response> {
     );
   }
   invalidateClientCache();
+  await postback({
+    eventType: "USER_UPDATED",
+    email: actorEmail,
+    entityId: email,
+    payload: { targetEmail: email, scope, role },
+  });
   return Response.json({ ok: true });
 }
 
@@ -394,6 +439,7 @@ export async function DELETE(req: Request): Promise<Response> {
   }
   const bearer = current.key || ownerKey();
   if (!bearer) return Response.json({ error: "No admin API key configured" }, { status: 500 });
+  const actorEmail = (session?.user?.email ?? "").trim().toLowerCase();
 
   const { searchParams } = new URL(req.url);
   const kind = searchParams.get("kind");
@@ -412,6 +458,12 @@ export async function DELETE(req: Request): Promise<Response> {
         { status: res.status }
       );
     }
+    await postback({
+      eventType: "APP_DELETED",
+      email: actorEmail,
+      entityId: id,
+      payload: { appId: id },
+    });
     return Response.json({ ok: true });
   }
 
@@ -426,6 +478,12 @@ export async function DELETE(req: Request): Promise<Response> {
     );
     if (!res.ok) return Response.json({ error: `monolith-api HTTP ${res.status}` }, { status: res.status });
     invalidateClientCache();
+    await postback({
+      eventType: "ENCRYPTION_KEY_DELETED",
+      email: actorEmail,
+      entityId: appId,
+      payload: { appId, keyId },
+    });
     return Response.json({ ok: true });
   }
 
@@ -440,6 +498,12 @@ export async function DELETE(req: Request): Promise<Response> {
     });
     if (!res.ok) return Response.json({ error: `monolith-api HTTP ${res.status}` }, { status: res.status });
     invalidateClientCache();
+    await postback({
+      eventType: "USER_REMOVED",
+      email: actorEmail,
+      entityId: email,
+      payload: { targetEmail: email },
+    });
     return Response.json({ ok: true });
   }
 
