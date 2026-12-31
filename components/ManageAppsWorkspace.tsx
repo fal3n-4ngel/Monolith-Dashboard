@@ -217,11 +217,7 @@ export function ManageAppsWorkspace() {
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
       setNewEmail("");
-      setNotice(
-        data.persisted === "file"
-          ? "User access saved to data/app-access.json."
-          : "User access updated in memory (copy DASHBOARD_CLIENTS JSON to persist on Vercel)."
-      );
+      setNotice("User access saved to Firestore.");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save user");
