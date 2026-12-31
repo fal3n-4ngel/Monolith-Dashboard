@@ -61,6 +61,7 @@ export function ManageAppsWorkspace() {
   const [apps, setApps] = useState<ManagedApp[]>([]);
   const [users, setUsers] = useState<ManagedUser[]>([]);
   const [canManage, setCanManage] = useState(false);
+  const [forbidden, setForbidden] = useState(false);
   const [apiSynced, setApiSynced] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -95,6 +96,10 @@ export function ManageAppsWorkspace() {
     setError(null);
     try {
       const res = await fetch("/api/apps", { cache: "no-store" });
+      if (res.status === 403) {
+        setForbidden(true);
+        return;
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message || data?.error || `HTTP ${res.status}`);
       setApps(Array.isArray(data.apps) ? data.apps : []);
@@ -346,6 +351,16 @@ export function ManageAppsWorkspace() {
           </p>
         </div>
 
+        {forbidden ? (
+          <div className="rounded-2xl border border-[#E5E2DA] bg-[#FDFCFA] p-8 text-center space-y-2 shadow-xs">
+            <Shield className="w-6 h-6 text-[var(--accent)] mx-auto" />
+            <div className="text-sm font-semibold text-[#181817]">Admin Access Required</div>
+            <p className="text-xs text-[#6F6D68]">
+              Only users with the <code className="font-mono">admin</code> role can manage apps, keys, and roles.
+            </p>
+          </div>
+        ) : (
+        <>
         {!apiSynced && (
           <div className="flex items-start gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
@@ -817,6 +832,8 @@ export function ManageAppsWorkspace() {
             </div>
           </section>
         </div>
+        </>
+        )}
       </main>
     </div>
   );

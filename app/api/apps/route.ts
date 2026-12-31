@@ -16,7 +16,8 @@ const MONOLITH_API_URL = (
 ).replace(/\/$/, "");
 
 function isAdmin(role?: WorkspaceRole, scope?: string): boolean {
-  return role === "admin" || scope?.toLowerCase() === "all";
+  const effective = normalizeRole(role, scope === "all" ? "admin" : "viewer");
+  return effective === "admin";
 }
 
 async function apiJson<T>(path: string, key: string, init?: RequestInit): Promise<{ ok: boolean; status: number; data: T | null }> {
@@ -43,6 +44,9 @@ export async function GET(): Promise<Response> {
   if (!current) return Response.json({ error: "unauthorized" }, { status: 401 });
 
   const admin = isAdmin(current.role, current.scope);
+  if (!admin) {
+    return Response.json({ error: "forbidden", message: "Admin access required" }, { status: 403 });
+  }
   const bearer = current.key || ownerKey();
 
   const [appsRes, usersRes, encRes] = admin && bearer

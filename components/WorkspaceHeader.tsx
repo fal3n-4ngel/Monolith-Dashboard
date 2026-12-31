@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession, signIn, signOut } from "next-auth/react";
@@ -8,16 +8,44 @@ import { Activity, BookOpen, FileSpreadsheet, GitFork, Layers, LogIn, LogOut } f
 import { MonolithLogo } from "@/components/MonolithLogo";
 
 const TABS = [
-  { href: "/audit", label: "Audit", desktopLabel: "Audit Log", icon: Activity },
-  { href: "/reports", label: "Reports", desktopLabel: "Reports", icon: FileSpreadsheet },
-  { href: "/apps", label: "Apps", desktopLabel: "Manage Apps", icon: Layers },
-  { href: "/docs", label: "Docs", desktopLabel: "Docs", icon: BookOpen },
-  { href: "/github", label: "GitHub", desktopLabel: "Tickets & GitHub", icon: GitFork },
+  { href: "/audit", label: "Audit", desktopLabel: "Audit Log", icon: Activity, adminOnly: false },
+  { href: "/reports", label: "Reports", desktopLabel: "Reports", icon: FileSpreadsheet, adminOnly: false },
+  { href: "/apps", label: "Apps", desktopLabel: "Manage Apps", icon: Layers, adminOnly: true },
+  { href: "/docs", label: "Docs", desktopLabel: "Docs", icon: BookOpen, adminOnly: false },
+  { href: "/github", label: "GitHub", desktopLabel: "Tickets & GitHub", icon: GitFork, adminOnly: false },
 ];
+
+function useIsAdmin(): boolean {
+  const { status } = useSession();
+  const [isAdmin, setIsAdmin] = useState(false);
+
+  useEffect(() => {
+    if (status !== "authenticated") {
+      setIsAdmin(false);
+      return;
+    }
+    let cancelled = false;
+    fetch("/api/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!cancelled && d && typeof d.isAdmin === "boolean") {
+          setIsAdmin(d.isAdmin);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [status]);
+
+  return isAdmin;
+}
 
 export function WorkspaceHeader({ actions }: { actions?: React.ReactNode }) {
   const pathname = usePathname();
   const { data: session, status } = useSession();
+  const isAdmin = useIsAdmin();
+  const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
 
   const handleSignOut = () => {
     try {
@@ -50,7 +78,7 @@ export function WorkspaceHeader({ actions }: { actions?: React.ReactNode }) {
             </Link>
 
             <nav className="hidden sm:flex items-center rounded-full bg-[#E6E2D9] p-1 gap-0.5">
-              {TABS.map((tab) => {
+              {visibleTabs.map((tab) => {
                 const active = pathname === tab.href;
                 return (
                   <Link
@@ -105,13 +133,15 @@ export function WorkspaceHeader({ actions }: { actions?: React.ReactNode }) {
 
 export function MobileDock() {
   const pathname = usePathname();
+  const isAdmin = useIsAdmin();
+  const visibleTabs = TABS.filter((t) => !t.adminOnly || isAdmin);
   return (
     <nav
       aria-label="Mobile workspace navigation"
       className="sm:hidden fixed bottom-4 inset-x-4 z-40 flex justify-center pointer-events-none"
     >
       <div className="pointer-events-auto flex items-center gap-1 p-1.5 rounded-full bg-[#FDFCFA]/95 backdrop-blur-xl border border-[#E5E2DA] shadow-[0_10px_30px_rgba(24,24,23,0.14)]">
-        {TABS.map(({ href, label, icon: Icon }) => {
+        {visibleTabs.map(({ href, label, icon: Icon }) => {
           const active = pathname === href;
           return (
             <Link
