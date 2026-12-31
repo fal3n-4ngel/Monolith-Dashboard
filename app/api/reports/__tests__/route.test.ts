@@ -7,9 +7,14 @@ vi.mock("@/lib/nextauth", () => ({
   auth: () => authMock(),
 }));
 
-vi.mock("@/lib/dashboard-clients", () => ({
-  clientForEmail: (email: string | null | undefined) => clientForEmailMock(email),
-}));
+vi.mock("@/lib/dashboard-clients", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/dashboard-clients")>();
+  return {
+    ...actual,
+    clientForEmail: (email: string | null | undefined) => clientForEmailMock(email),
+    resolveClientForEmail: async (email: string | null | undefined) => clientForEmailMock(email),
+  };
+});
 
 import { GET } from "@/app/api/reports/route";
 
@@ -42,16 +47,19 @@ describe("GET /api/reports", () => {
 
   it("injects client scope into successful report list response", async () => {
     authMock.mockResolvedValue({ user: { email: "scoped@example.com" } });
-    clientForEmailMock.mockReturnValue({ scope: "continuum-home", key: "scoped-key" });
+    clientForEmailMock.mockReturnValue({ scope: "continuum-home", key: "scoped-key", role: "elevated_viewer" });
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue(new Response(JSON.stringify({ reports: [{ id: "audit-log" }] }), { status: 200 }))
+      vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ reports: [{ id: "audit-log", needsCallerApp: true }] }), { status: 200 })
+      )
     );
 
     const res = await GET();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      reports: [{ id: "audit-log" }],
+      apps: ["continuum-home"],
+      reports: [{ id: "audit-log", needsCallerApp: true }],
       scope: "continuum-home",
     });
   });

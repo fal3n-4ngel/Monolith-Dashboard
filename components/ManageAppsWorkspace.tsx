@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   KeyRound,
   Lock,
+  Pencil,
 } from "lucide-react";
 import { WorkspaceHeader } from "@/components/WorkspaceHeader";
 
@@ -90,6 +91,11 @@ export function ManageAppsWorkspace() {
   const [encSecret, setEncSecret] = useState("");
   const [encSalt, setEncSalt] = useState("");
   const [encInfo, setEncInfo] = useState("");
+
+  // Per-app events editor
+  const [editAppId, setEditAppId] = useState<string | null>(null);
+  const [editEventsText, setEditEventsText] = useState("");
+  const [editReadback, setEditReadback] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -262,6 +268,68 @@ export function ManageAppsWorkspace() {
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not remove user");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openEditEvents = (app: ManagedApp) => {
+    if (editAppId === app.id) {
+      setEditAppId(null);
+      return;
+    }
+    const lines = Object.entries(app.events ?? {}).map(
+      ([domain, evs]) => `${domain}: ${evs.join(", ")}`
+    );
+    setEditEventsText(lines.join("\n"));
+    setEditReadback(Boolean(app.hasReadback));
+    setEditAppId(app.id);
+    setEncAppId(null);
+  };
+
+  const handleSaveEvents = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editAppId) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const events: Record<string, string[]> = {};
+      for (const rawLine of editEventsText.split("\n")) {
+        const line = rawLine.trim();
+        if (!line) continue;
+        const idx = line.indexOf(":");
+        if (idx <= 0) {
+          throw new Error(`Invalid line "${line}" — expected "domain: EVENT_1, EVENT_2"`);
+        }
+        const domain = line.slice(0, idx).trim().toLowerCase().replace(/[^a-z0-9_]/g, "_");
+        const evList = line
+          .slice(idx + 1)
+          .split(",")
+          .map((s) => s.trim().toUpperCase())
+          .filter(Boolean);
+        if (domain && evList.length) {
+          events[domain] = evList;
+        }
+      }
+
+      const res = await fetch("/api/apps", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "update-app",
+          id: editAppId,
+          events,
+          hasReadback: editReadback,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+      setNotice(`Events updated for "${editAppId}".`);
+      setEditAppId(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update events");
     } finally {
       setSaving(false);
     }
@@ -490,7 +558,22 @@ export function ManageAppsWorkspace() {
                           <>
                             <button
                               type="button"
-                              onClick={() => setEncAppId((cur) => (cur === app.id ? null : app.id))}
+                              onClick={() => openEditEvents(app)}
+                              className={`p-1.5 rounded-full transition-colors cursor-pointer ${
+                                editAppId === app.id
+                                  ? "bg-[#181817] text-[#EFECE6]"
+                                  : "text-[#6F6D68] hover:text-[#181817] hover:bg-[#F2EFE9]"
+                              }`}
+                              title="Edit domains & events"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEncAppId((cur) => (cur === app.id ? null : app.id));
+                                setEditAppId(null);
+                              }}
                               className={`p-1.5 rounded-full transition-colors cursor-pointer ${
                                 encAppId === app.id
                                   ? "bg-[#181817] text-[#EFECE6]"
@@ -522,6 +605,47 @@ export function ManageAppsWorkspace() {
                         )}
                       </div>
                     </div>
+
+                    {canManage && editAppId === app.id && (
+                      <form
+                        onSubmit={handleSaveEvents}
+                        className="rounded-2xl bg-[#F7F5F0] border border-[#E5E2DA] p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-[10px] font-mono font-semibold uppercase tracking-wider text-[#6F6D68]">
+                            Domains &amp; Events ({app.id})
+                          </span>
+                          <span className="text-[10px] font-mono text-[#8C8982]">
+                            One domain per line: domain: EVENT_1, EVENT_2
+                          </span>
+                        </div>
+                        <textarea
+                          rows={4}
+                          value={editEventsText}
+                          onChange={(e) => setEditEventsText(e.target.value)}
+                          placeholder={"usage: REPORT_RUN, MCP_QUERY\nexpenses: EXPENSE_CREATED, EXPENSE_UPDATED"}
+                          className="w-full px-3 py-2 rounded-xl bg-[#FDFCFA] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
+                        />
+                        <div className="flex items-center justify-between gap-2">
+                          <label className="inline-flex items-center gap-1.5 text-xs text-[#4A4843] cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={editReadback}
+                              onChange={(e) => setEditReadback(e.target.checked)}
+                              className="rounded"
+                            />
+                            <span>Enable Readback Reports</span>
+                          </label>
+                          <button
+                            type="submit"
+                            disabled={saving}
+                            className="px-4 py-1.5 rounded-full bg-[#181817] text-[#EFECE6] text-xs font-medium cursor-pointer disabled:opacity-50"
+                          >
+                            Save Events
+                          </button>
+                        </div>
+                      </form>
+                    )}
 
                     {canManage && encAppId === app.id && (
                       <form

@@ -7,9 +7,15 @@ vi.mock("@/lib/nextauth", () => ({
   auth: () => authMock(),
 }));
 
-vi.mock("@/lib/dashboard-clients", () => ({
-  clientForEmail: (email: string | null | undefined) => clientForEmailMock(email),
-}));
+vi.mock("@/lib/dashboard-clients", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/dashboard-clients")>();
+  return {
+    ...actual,
+    clientForEmail: (email: string | null | undefined) => clientForEmailMock(email),
+    resolveClientForEmail: async (email: string | null | undefined) => clientForEmailMock(email),
+    fetchRemoteEncryptionMap: async () => ({}),
+  };
+});
 
 import { GET } from "@/app/api/audit/logs/route";
 

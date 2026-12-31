@@ -49,7 +49,7 @@ describe("github helpers", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.includes("/user/repos")) {
+        if (url.includes("/user/repos") || url.includes("/users/")) {
           return new Response(JSON.stringify([{ full_name: "fal3n-4ngel/Monolith" }]), { status: 200 });
         }
         if (url.includes("/actions/workflows?per_page=100")) {

@@ -254,7 +254,38 @@ export async function POST(req: Request): Promise<Response> {
   }
 
   if (kind === "user") {
-    const email = String(body.email ?? "").trim().toLowerCase();
+    const kind = body.kind;
+  if (kind === "update-app") {
+    const id = String(body.id ?? "").trim().toLowerCase();
+    if (!id) return Response.json({ error: "App ID is required" }, { status: 400 });
+    const events =
+      body.events && typeof body.events === "object"
+        ? (body.events as Record<string, string[]>)
+        : {};
+    const hasReadback = Boolean(body.hasReadback);
+    const readbackReports = Array.isArray(body.readbackReports)
+      ? body.readbackReports.map(String)
+      : ["audit-log", "daily-volume"];
+
+    const res = await apiJson<{ detail?: string; message?: string }>(
+      `/api/v1/admin/apps/${encodeURIComponent(id)}`,
+      bearer,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, events, hasReadback, readbackReports }),
+      }
+    );
+    if (!res.ok) {
+      return Response.json(
+        { error: res.data?.detail || res.data?.message || `monolith-api HTTP ${res.status}` },
+        { status: res.status }
+      );
+    }
+    return Response.json({ ok: true });
+  }
+
+  const email = String(body.email ?? "").trim().toLowerCase();
     const scope = String(body.scope ?? "").trim();
     const role = normalizeRole(body.role, "viewer");
     if (!email || !email.includes("@")) {
@@ -296,6 +327,37 @@ export async function PATCH(req: Request): Promise<Response> {
     return Response.json({ error: "invalid_json" }, { status: 400 });
   }
 
+  const kind = body.kind;
+  if (kind === "update-app") {
+    const id = String(body.id ?? "").trim().toLowerCase();
+    if (!id) return Response.json({ error: "App ID is required" }, { status: 400 });
+    const events =
+      body.events && typeof body.events === "object"
+        ? (body.events as Record<string, string[]>)
+        : {};
+    const hasReadback = Boolean(body.hasReadback);
+    const readbackReports = Array.isArray(body.readbackReports)
+      ? body.readbackReports.map(String)
+      : ["audit-log", "daily-volume"];
+
+    const res = await apiJson<{ detail?: string; message?: string }>(
+      `/api/v1/admin/apps/${encodeURIComponent(id)}`,
+      bearer,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, events, hasReadback, readbackReports }),
+      }
+    );
+    if (!res.ok) {
+      return Response.json(
+        { error: res.data?.detail || res.data?.message || `monolith-api HTTP ${res.status}` },
+        { status: res.status }
+      );
+    }
+    return Response.json({ ok: true });
+  }
+
   const email = String(body.email ?? "").trim().toLowerCase();
   if (!email) return Response.json({ error: "Email is required" }, { status: 400 });
 
@@ -335,6 +397,23 @@ export async function DELETE(req: Request): Promise<Response> {
 
   const { searchParams } = new URL(req.url);
   const kind = searchParams.get("kind");
+
+  if (kind === "app") {
+    const id = searchParams.get("id")?.trim().toLowerCase();
+    if (!id) return Response.json({ error: "App id required" }, { status: 400 });
+    const res = await apiJson<{ detail?: string; message?: string }>(
+      `/api/v1/admin/apps/${encodeURIComponent(id)}`,
+      bearer,
+      { method: "DELETE" }
+    );
+    if (!res.ok) {
+      return Response.json(
+        { error: res.data?.detail || res.data?.message || `monolith-api HTTP ${res.status}` },
+        { status: res.status }
+      );
+    }
+    return Response.json({ ok: true });
+  }
 
   if (kind === "encryption-key") {
     const appId = searchParams.get("appId")?.trim().toLowerCase();

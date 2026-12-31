@@ -12,9 +12,14 @@ vi.mock("@/lib/nextauth", () => ({
   auth: () => authMock(),
 }));
 
-vi.mock("@/lib/dashboard-clients", () => ({
-  clientForEmail: (email: string | null | undefined) => clientForEmailMock(email),
-}));
+vi.mock("@/lib/dashboard-clients", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/dashboard-clients")>();
+  return {
+    ...actual,
+    clientForEmail: (email: string | null | undefined) => clientForEmailMock(email),
+    resolveClientForEmail: async (email: string | null | undefined) => clientForEmailMock(email),
+  };
+});
 
 vi.mock("@/lib/postback", () => ({
   postback: (event: unknown) => postbackMock(event),
@@ -45,18 +50,24 @@ describe("POST /api/reports/[id]/run", () => {
 
   it("pins callerApp for scoped clients and emits REPORT_RUN postback", async () => {
     authMock.mockResolvedValue({ user: { email: "scoped@example.com" } });
-    clientForEmailMock.mockReturnValue({ scope: "continuum-home", key: "scoped-key" });
+    clientForEmailMock.mockReturnValue({ scope: "continuum-home", key: "scoped-key", role: "elevated_viewer" });
 
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response("col1,col2\na,1\nb,2\n", {
+    const fetchMock = vi.fn().mockImplementation(async (url: string) => {
+      if (String(url).endsWith("/api/v1/reports")) {
+        return new Response(
+          JSON.stringify({ reports: [{ id: "audit-log", needsCallerApp: true }] }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+      return new Response("col1\nval1\nval2\n", {
         status: 200,
         headers: {
           "Content-Type": "text/csv",
           "Content-Disposition": 'attachment; filename="audit.csv"',
           "X-Report-Truncated": "false",
         },
-      })
-    );
+      });
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     const req = new Request("https://monolith.local/api/reports/audit-log/run", {
@@ -68,8 +79,8 @@ describe("POST /api/reports/[id]/run", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("text/csv");
 
-    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(init.body as string)).toEqual({
+    const runCall = fetchMock.mock.calls.find(([u]) => String(u).includes("/run")) as [string, RequestInit];
+    expect(JSON.parse(runCall[1].body as string)).toEqual({
       callerApp: "continuum-home",
       from: "2026-01-01",
     });
@@ -86,7 +97,7 @@ describe("POST /api/reports/[id]/run", () => {
 
   it("returns 502 when upstream fetch fails", async () => {
     authMock.mockResolvedValue({ user: { email: "owner@example.com" } });
-    clientForEmailMock.mockReturnValue({ scope: "all", key: "owner-key" });
+    clientForEmailMock.mockReturnValue({ scope: "all", key: "owner-key", role: "admin" });
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
 
     const res = await POST(new Request("https://monolith.local/api/reports/audit-log/run", { method: "POST" }), {

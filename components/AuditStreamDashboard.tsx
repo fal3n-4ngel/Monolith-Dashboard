@@ -152,7 +152,7 @@ export function AuditStreamDashboard() {
       }
       return true;
     });
-  }, [rawEntries, filters]);
+  }, [rawEntries, filters, actionPreset]);
 
   const buildUrl = useCallback((activeFilters: Filters, before: string | null, isRefresh = false) => {
     const params = new URLSearchParams();
