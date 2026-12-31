@@ -328,13 +328,38 @@ export function ManageAppsWorkspace() {
     setEncAppId(null);
   };
 
+  const normalizeEventToken = (token: string): string => {
+    const trimmed = token.trim();
+    if (!trimmed) return "";
+    const [namePart, actionPart] = trimmed.split(":", 2);
+    const cleanName = namePart
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+    if (!cleanName) return "";
+    if (actionPart) {
+      const cleanAction = actionPart.trim().toLowerCase();
+      if (cleanAction === "create" || cleanAction === "update" || cleanAction === "delete") {
+        return `${cleanName}:${cleanAction}`;
+      }
+    }
+    return cleanName;
+  };
+
   const addEventToDomain = (domain: string) => {
-    const raw = (newEventByDomain[domain] ?? "").trim().toUpperCase().replace(/[^A-Z0-9_]/g, "_");
-    if (!raw) return;
+    const tokens = (newEventByDomain[domain] ?? "")
+      .split(",")
+      .map(normalizeEventToken)
+      .filter(Boolean);
+    if (tokens.length === 0) return;
     setEditEventsMap((prev) => {
       const cur = prev[domain] ?? [];
-      if (cur.includes(raw)) return prev;
-      return { ...prev, [domain]: [...cur, raw] };
+      const next = [...cur];
+      for (const tok of tokens) {
+        if (!next.includes(tok)) next.push(tok);
+      }
+      return { ...prev, [domain]: next };
     });
     setNewEventByDomain((prev) => ({ ...prev, [domain]: "" }));
   };
@@ -761,7 +786,7 @@ export function ManageAppsWorkspace() {
                                       addEventToDomain(domain);
                                     }
                                   }}
-                                  placeholder="NEW_EVENT_NAME"
+                                  placeholder="EVENT_1, EVENT_2 (press Enter)"
                                   className="flex-1 min-w-0 px-3 py-1.5 rounded-full bg-[#F7F5F0] border border-[#E5E2DA] text-xs font-mono focus:outline-none focus:border-[#181817]"
                                 />
                                 <button
