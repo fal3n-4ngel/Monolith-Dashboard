@@ -391,6 +391,12 @@ export function AuditStreamDashboard() {
                 / {rawEntries.length}
               </span>
             </div>
+            {filters.userId.trim().toLowerCase() !== "user_123" &&
+              rawEntries.some((e) => e.userId?.trim().toLowerCase() === "user_123") && (
+                <div className="text-[10px] font-mono text-[#8C8982]">
+                  Test accounts hidden
+                </div>
+              )}
           </div>
           <div className="rounded-2xl bg-[#FDFCFA] border border-[#E5E2DA] p-3.5 sm:p-4 shadow-[0_1px_2px_rgba(24,24,23,0.03)] space-y-1">
             <div className="text-[10px] font-mono font-medium uppercase tracking-[0.12em] text-[#8C8982]">
